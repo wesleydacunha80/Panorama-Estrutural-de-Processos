@@ -1,7 +1,7 @@
 [package]
 name = "panorama-desktop"
 version = "0.1.0"
-description = "Panorama Estrutural de Processos (desktop)"
+description = "Jolivan PRS (desktop)"
 edition = "2021"
 
 [lib]
@@ -10,7 +10,7 @@ name = "panorama_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "Panorama"
+name = "JolivanPRS"
 path = "src/main.rs"
 
 [build-dependencies]

@@ -23,10 +23,10 @@ fn toggle_main(app: &AppHandle) {
 }
 
 pub fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let show = MenuItemBuilder::with_id("show", "Mostrar Panorama").build(app)?;
+    let show = MenuItemBuilder::with_id("show", "Mostrar Jolivan PRS").build(app)?;
     let hide = MenuItemBuilder::with_id("hide", "Ocultar").build(app)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItemBuilder::with_id("quit", "Sair do Panorama").build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", "Sair do Jolivan PRS").build(app)?;
     let menu = MenuBuilder::new(app)
         .items(&[&show, &hide, &separator, &quit])
         .build()?;
@@ -34,7 +34,7 @@ pub fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let mut tray = TrayIconBuilder::with_id("panorama-tray")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .tooltip("Panorama Estrutural de Processos")
+        .tooltip("Jolivan PRS")
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => show_main(app),
             "hide" => {

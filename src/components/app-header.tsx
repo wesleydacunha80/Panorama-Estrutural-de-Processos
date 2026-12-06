@@ -1,6 +1,6 @@
 "use client";
 
-import { JolivanLogo } from "@/components/jolivan-logo";
+import { JolivanLogo, ProcessosWordmark } from "@/components/jolivan-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -217,19 +217,18 @@ export function AppHeader({
           <Link
             href={variant === "admin" ? "/user/dashboard" : "/"}
             aria-label="Jolivan Processos"
-            className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="flex min-w-0 shrink-0 items-end gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <JolivanLogo className="h-5 w-auto shrink-0" />
-            <span
+            <ProcessosWordmark
               className={cn(
-                // Abaixo de 360px só cabe a logo ao lado do menu da conta.
-                "truncate text-sm font-semibold tracking-tight max-[359px]:hidden",
+                // Mesma altura de letra da logo (12px), alinhada pela base.
+                // Em telas estreitas só cabe a logo ao lado do menu da conta.
+                "h-3 w-auto shrink-0 opacity-80 max-sm:hidden",
                 // Dá lugar às abas quando elas mal cabem no cabeçalho.
                 variant === "app" && "lg:hidden xl:block",
               )}
-            >
-              Processos
-            </span>
+            />
           </Link>
 
           <nav

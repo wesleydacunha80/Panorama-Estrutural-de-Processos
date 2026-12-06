@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <rect width="1024" height="1024" rx="224" fill="#1e3a5f"/>
-  <g fill="#ffffff">
-    <rect x="232" y="300" width="560" height="96" rx="32"/>
-    <rect x="232" y="464" width="380" height="96" rx="32" opacity="0.85"/>
-    <rect x="232" y="628" width="460" height="96" rx="32" opacity="0.7"/>
-  </g>
+  <!-- "J" da logo Jolivan (114x82), ampliado 5.4x e centralizado. -->
+  <path transform="translate(204.2 290.6) scale(5.4)" fill="#ffffff" d="M70 0H114L85 56.5C79 69 68 79.5 54 82H0L13.5 55H32.7L28.3 71.7H33.3Z"/>
 </svg>

@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Panorama Estrutural de Processos",
+  title: "Jolivan PRS",
   description: "Stack Next.js + shadcn/ui + Better Auth + Prisma",
 };
 

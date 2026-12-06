@@ -125,7 +125,7 @@ const GUARDED_ADMIN_PATHS = new Set([
 const MANAGER_EDITABLE_FIELDS = new Set(["name", "email", "role"]);
 
 export const auth = betterAuth({
-  appName: "Panorama Estrutural de Processos",
+  appName: "Jolivan PRS",
   // Usa a URL pública do Codespace quando disponível (cookies Secure e redirects corretos).
   baseURL: codespaceOrigin ?? configuredOrigin,
   database: prismaAdapter(prisma, {
