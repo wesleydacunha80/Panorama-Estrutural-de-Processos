@@ -72,3 +72,13 @@ export function deadlineLabel(days: number) {
   if (days === 1) return "Vence amanhã";
   return `Vence em ${days} dias`;
 }
+
+/** "4 dez" (ano atual) ou "4 dez 2027", a partir de "AAAA-MM-DD". */
+export function formatShortDate(isoDate: string, today: string = todayISO()) {
+  if (!isoDate) return "—";
+  const [year, month, day] = isoDate.slice(0, 10).split("-");
+  const label = MONTHS[Number(month) - 1];
+  if (!year || !label || !day) return isoDate;
+  const short = `${Number(day)} ${label}`;
+  return year === today.slice(0, 4) ? short : `${short} ${year}`;
+}

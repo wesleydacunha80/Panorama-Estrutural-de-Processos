@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, LogOut, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, LogOut, ShieldCheck, UserPlus } from "lucide-react";
 import { cn } from "cn";
 import {
   DropdownMenu,
@@ -12,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
 import { clearAuthToken } from "@/lib/api";
-import { ROLE_LABELS, toAppRole } from "@/lib/permissions";
+import { ROLE_LABELS, canRegisterUsers, toAppRole } from "@/lib/permissions";
 
 export type HeaderUser = {
   name: string;
@@ -37,6 +38,9 @@ export function UserMenu({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const isAdmin = user.role === "admin";
   const isNavy = variant === "navy";
+  // Tela de usuários do manager (o admin usa o painel /admin). A rota e as APIs
+  // revalidam o perfil no servidor; aqui é só o atalho.
+  const canRegister = !isAdmin && canRegisterUsers(user.role);
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -117,6 +121,16 @@ export function UserMenu({
         </div>
 
         <DropdownMenuSeparator />
+
+        {canRegister ? (
+          <>
+            <DropdownMenuItem render={<Link href="/user/novo-usuario" />}>
+              <UserPlus />
+              Usuários
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
 
         <DropdownMenuItem
           variant="destructive"

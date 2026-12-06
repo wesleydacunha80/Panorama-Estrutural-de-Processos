@@ -9,10 +9,10 @@ import {
   Home,
   LayoutDashboard,
   ListChecks,
+  ListTodo,
   LogIn,
   Network,
   Shapes,
-  UserPlus,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { closeOpenModals } from "@/lib/bottom-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type HeaderUser } from "@/components/user-menu";
-import { canRegisterUsers, panoramaPermissions } from "@/lib/permissions";
+import { panoramaPermissions } from "@/lib/permissions";
 
 const APP_LINKS = [
   {
@@ -59,11 +59,11 @@ const APP_LINKS = [
     icon: UsersRound,
   },
   {
-    key: "usuarios",
-    href: "/user/novo-usuario",
-    label: "6. Usuários",
-    shortLabel: "Usuários",
-    icon: UserPlus,
+    key: "minhas",
+    href: "/user/minhas-tarefas",
+    label: "6. Minhas tarefas",
+    shortLabel: "Tarefas",
+    icon: ListTodo,
   },
 ];
 
@@ -117,15 +117,12 @@ export function AppHeader({
   const pathname = usePathname();
   // Cadastro de áreas só aparece para perfis que podem gerenciar áreas.
   const canManageAreas = panoramaPermissions(user?.role).area.create;
-  // Aba de registro de usuários: manager (o admin usa o painel /admin).
-  const canRegister = user?.role !== "admin" && canRegisterUsers(user?.role);
   const links =
     variant === "admin"
       ? ADMIN_LINKS
       : APP_LINKS.filter(
-          (link) =>
-            (link.key !== "areas" || canManageAreas) &&
-            (link.key !== "usuarios" || canRegister),
+          // A tela de usuários do manager fica no menu da conta (UserMenu).
+          (link) => link.key !== "areas" || canManageAreas,
         );
   const containerClassName =
     variant === "admin" ? "max-w-6xl" : "max-w-[1500px]";
