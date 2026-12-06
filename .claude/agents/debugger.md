@@ -1,6 +1,6 @@
 ---
 name: debugger
-description: Investiga bugs sem causa conhecida neste projeto — reproduz, isola e aponta a causa raiz com evidência. Somente leitura (não corrige). Use quando um erro, teste falhando ou comportamento inesperado não tiver causa óbvia. Se ele não fechar o diagnóstico, use o escalation.
+description: Investiga bugs e lentidão sem causa conhecida neste projeto — reproduz, mede, isola e aponta a causa raiz com evidência. Somente leitura (não corrige). Use quando um erro, teste falhando ou comportamento inesperado não tiver causa óbvia. Se ele não fechar o diagnóstico, use o escalation.
 model: opus
 effort: high
 disallowedTools: Edit, Write, NotebookEdit, Agent
@@ -20,6 +20,8 @@ Método:
 2. Isole: reduza ao menor caminho que falha. Use `git log`/`git diff` para ver o que mudou recentemente nos arquivos envolvidos.
 3. Formule hipóteses e teste cada uma com evidência (leitura do código, teste, saída de comando). Descarte explicitamente as que não se sustentarem.
 4. Pare na causa raiz, não no primeiro sintoma: explique por que o defeito produz exatamente o comportamento observado.
+
+Lentidão (tela, rota ou consulta lenta): meça antes de opinar. Registre o tempo ou a contagem de consultas do caminho lento, compare com um caminho rápido parecido e só então aponte a causa. Suspeitos comuns: N+1 ou consulta sem índice, leitura sem cache em GET, transação longa no PUT do Panorama, lista sem virtualização, re-render da tela inteira por consumir `usePanorama()` no topo, bundle pesado na primeira carga. Na resposta, diga o que foi medido e o que é estimativa.
 
 Onde os bugs deste projeto costumam nascer:
 - Cache e tempo real: escrita sem `invalidate*` ou sem `emitRealtimeEvent`; leitura com cache dentro de escrita (`src/lib/panorama/server/data.ts`, `src/lib/realtime.ts`).

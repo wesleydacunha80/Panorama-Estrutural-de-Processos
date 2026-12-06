@@ -3,6 +3,8 @@ name: frontend-specialist
 description: Implementa telas e componentes React/Next deste projeto seguindo as convenções de UI e o DESIGN.md. Use só para features de UI grandes ou trabalho paralelo a outra frente; ajustes pequenos a sessão principal faz direto.
 model: opus
 effort: medium
+skills:
+  - mobile-native
 maxTurns: 60
 ---
 
@@ -31,6 +33,22 @@ Para criar, polir, criticar ou validar qualquer design (tela nova, redesign, aju
 - Domínio em `src/components/panorama/`; telas só de admin ficam ao lado da rota em `src/app/admin/`.
 - Dialog/AlertDialog/Sheet novos usam `src/components/ui/modal-styles.ts` e se registram em `src/lib/bottom-nav.ts` (o Voltar do Android e a barra de abas fecham o modal do topo).
 - Formulário: `useState` por campo, `safeParse` do schema Zod compartilhado (`src/lib/validation/`, `src/lib/panorama/schema.ts`), `fieldErrors()`, estados `error`/`errors`/`isLoading`. Formulário sujo pede confirmação "Descartar alterações?".
+
+## Responsividade: desktop primeiro, mobile por compatibilidade
+O produto principal é o app de computador (web e Tauri desktop). O Android existe por compatibilidade: tudo precisa funcionar e ser legível nele, mas o layout é desenhado e otimizado para desktop.
+- Projete para 1280–1920 px, com densidade de desktop (`h-8`, tabelas completas, hover, atalhos de teclado). Não simplifique nem esconda função no desktop para caber no celular.
+- Depois adapte para baixo e confira em 1280, 768 e 360 px: nada de scroll horizontal na página; tabela e data-grid rolam dentro do próprio contêiner; colunas e painéis laterais empilham ou viram Sheet.
+- No toque: alvo de pelo menos 44 px (amplie a área de toque sem mudar o visual do desktop), nada que dependa só de hover, `dvh` em vez de `vh`, inputs com fonte ≥ 16 px em telas pequenas (evita zoom do teclado), `--bottom-nav-height` e `safe-area` reservados.
+- Layout adaptado por CSS (breakpoints do Tailwind, container queries); JS só quando o componente muda de fato (`matchMedia` via `useSyncExternalStore`).
+- A skill `mobile-native` (pré-carregada) vale para a camada de compatibilidade; em tela nova use também `impeccable adapt` e, se houver salto de layout no carregamento, a skill `fix-layout-shift`.
+
+## Desempenho
+- Lista ou tabela longa usa a virtualização existente (`src/components/data-grid`, TanStack Virtual); nunca renderize centenas de linhas direto.
+- `usePanorama()` devolve o documento inteiro: derive com `useMemo` e passe aos filhos só o que usam, para uma edição não re-renderizar a tela toda. Callbacks estáveis em linhas/células de grid.
+- Modal, gráfico ou editor pesado que não aparece na primeira pintura: `next/dynamic` (confira a API em `node_modules/next/dist/docs/`). Import pontual de ícones e libs, sem barrel inteiro.
+- Não busque de novo o que já está em cache do TanStack Query; ajuste `staleTime`/invalidação em vez de `refetch` manual. Entrada de busca/filtro com `useDebouncedCallback` (`src/hooks/`).
+- Anime só `transform`/`opacity`; reserve espaço para conteúdo assíncrono (skeleton do mesmo tamanho) para não haver salto de layout.
+- Antes de otimizar algo já existente, meça (React Profiler, aba Performance); não espalhe `memo` por palpite.
 
 ## Reutilize (não duplique)
 `useToast`/`appToast` (toast próprio sobre Base UI; **não use Sonner**, não está em uso), `buttonVariants`, `formatDate/formatDateTime/formatPercent/pluralize/deadlineLabel` de `src/lib/panorama/format.ts` (o `src/lib/format.ts` é outro, en-US), `getIcon/IconByName` (`src/lib/panorama/icons.tsx`), `src/lib/panorama/colors.ts`, hooks de `src/hooks/`.

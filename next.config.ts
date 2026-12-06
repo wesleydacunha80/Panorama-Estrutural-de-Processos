@@ -9,8 +9,13 @@ import type { NextConfig } from "next";
 const isTauri = Boolean(process.env.TAURI_ENV_PLATFORM);
 const isTauriExport = isTauri && process.env.NODE_ENV === "production";
 
-/** Deploy de produção que serve de API para o app desktop. */
-const DESKTOP_API_URL = "https://panorama-estrutural-de-processos.vercel.app";
+/**
+ * Deploy de produção que serve de API para o app desktop. A mesma origem
+ * precisa estar em `connect-src` de `app.security.csp` no
+ * `src-tauri/tauri.conf.json`; se mudar aqui (ou via NEXT_PUBLIC_API_URL no
+ * build), mude lá também, senão o app abre mas não alcança a API.
+ */
+const DESKTOP_API_URL = "https://jolivan-pr.wdcsystems.tech";
 
 /**
  * Com REDIS_URL, o cache de `'use cache: remote'` (dados do Panorama) fica no

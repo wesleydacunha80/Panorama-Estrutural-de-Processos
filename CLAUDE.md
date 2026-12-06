@@ -9,6 +9,7 @@
 - TanStack Query 5 (provider em `src/app/providers.tsx`), TanStack Table/Virtual (data-grid em `src/components/data-grid`, `src/lib/data-grid-*`).
 - Domínio principal: `src/lib/panorama/` (lógica) e `src/components/panorama/` (UI); APIs em `src/app/api/`.
 - Desktop/Android via Tauri (`src-tauri/`). Deploy: Render (free) + Prisma Postgres.
+- **Alvo principal: computador** (web e Tauri desktop). Mobile/Android é só compatibilidade: precisa funcionar e ser legível, mas o layout é pensado para desktop.
 - Gerenciador: **bun**.
 
 ## Comandos de validação (do mais barato ao mais caro)
@@ -29,7 +30,7 @@
 - Código existente é a fonte de verdade; não presuma bibliotecas ou comportamentos.
 - Correção localizada > reescrita. Não duplique funcionalidade nem adicione dependência sem justificativa.
 - Toda operação sensível valida e autoriza no servidor; nunca confie só no frontend.
-- Não exponha segredos em logs. Não leia nem imprima `.env`.
+- Não exponha segredos em logs. Não leia nem imprima `.env` (bloqueado em `.claude/settings.json`, junto com `push --force`, `reset --hard`, `migrate reset` e `db push`).
 - Migrations: nunca destrutivas sem autorização explícita; avalie dependências antes de remover colunas/tabelas.
 - Git: preserve alterações não commitadas do usuário. Sem commit, push, `reset --hard`, `clean` ou reescrita de histórico sem pedido.
 - Nunca afirme que testou sem ter executado.
@@ -59,7 +60,7 @@ Agentes do projeto em `.claude/agents/` (modelo, effort e ferramentas fixados no
 | `backend-specialist` | feature de API/autorização grande ou paralela | opus · medium |
 | `database-specialist` | qualquer mudança de schema/migration, consulta pesada | opus · high · skills Prisma |
 | `security-reviewer` | obrigatório antes de concluir auth, permissões, sessões ou migrations | opus · high · leitura |
-| `debugger` | bug sem causa conhecida: reproduz, isola e aponta a causa raiz | opus · high · leitura |
+| `debugger` | bug ou lentidão sem causa conhecida: reproduz, mede, isola e aponta a causa raiz | opus · high · leitura |
 | `escalation` | só depois que a sessão principal e o `debugger` falharem com abordagens diferentes e a causa raiz seguir desconhecida | fable · high · leitura |
 
 - Os especialistas guardam as convenções de cada camada; leia o arquivo do agente quando fizer o trabalho direto.
