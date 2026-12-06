@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { EyeIcon, EyeOffIcon, Layers, Loader2 } from "lucide-react";
+import { EyeIcon, EyeOffIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -112,17 +112,18 @@ export default function SignInPage() {
       />
       <div className="flex w-full max-w-md flex-col items-center gap-6">
         <div className="sign-in-enter flex flex-col items-center gap-3 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-navy text-navy-foreground shadow-lg shadow-navy/20 ring-1 ring-white/10 surface-navy-brand">
-            <Layers className="size-6" />
+          {/* Logo vermelha: fundo branco garante leitura também no tema escuro. */}
+          <span className="flex items-center rounded-2xl bg-white px-5 py-3.5 shadow-lg shadow-black/5 ring-1 ring-black/5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/jolivan.webp"
+              alt="Jolivan"
+              width={528}
+              height={82}
+              className="h-8 w-auto"
+            />
           </span>
-          <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-semibold tracking-tight">
-              Panorama Estrutural
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Processos · Status · Plano de ação
-            </p>
-          </div>
+          <h1 className="text-xl font-semibold tracking-tight">Processos</h1>
         </div>
         <Card className="sign-in-enter w-full shadow-xl shadow-black/5 [--enter-delay:60ms]">
           <CardHeader>

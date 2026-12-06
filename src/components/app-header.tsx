@@ -6,7 +6,6 @@ import {
   Activity,
   History,
   Home,
-  Layers,
   LayoutDashboard,
   ListChecks,
   LogIn,
@@ -216,26 +215,29 @@ export function AppHeader({
         >
           <Link
             href={variant === "admin" ? "/user/dashboard" : "/"}
-            aria-label="Panorama Estrutural"
+            aria-label="Jolivan Processos"
             className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-b from-white/20 to-white/5 ring-1 ring-white/20">
-              <Layers className="size-4" />
+            {/* Logo vermelha: precisa de fundo claro para ler sobre o navy. */}
+            <span className="flex h-8 shrink-0 items-center rounded-lg bg-white px-2 ring-1 ring-white/20">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/jolivan.webp"
+                alt="Jolivan"
+                width={528}
+                height={82}
+                className="h-4 w-auto"
+              />
             </span>
             <span
               className={cn(
-                // Abaixo de 360px só cabe o ícone ao lado do menu da conta.
-                "flex min-w-0 flex-col leading-none max-[359px]:hidden",
+                // Abaixo de 360px só cabe a logo ao lado do menu da conta.
+                "truncate text-sm font-semibold tracking-tight max-[359px]:hidden",
                 // Dá lugar às abas quando elas mal cabem no cabeçalho.
-                variant === "app" && "lg:hidden xl:flex",
+                variant === "app" && "lg:hidden xl:block",
               )}
             >
-              <span className="truncate text-sm font-semibold tracking-tight">
-                Panorama Estrutural
-              </span>
-              <span className="mt-1 hidden truncate text-[11px] leading-none text-navy-foreground/70 sm:block">
-                Processos · Status · Plano de ação
-              </span>
+              Processos
             </span>
           </Link>
 
