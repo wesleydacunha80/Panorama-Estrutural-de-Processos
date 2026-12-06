@@ -3,6 +3,7 @@ name: frontend-specialist
 description: Implementa telas e componentes React/Next deste projeto seguindo as convenções de UI e o DESIGN.md. Use só para features de UI grandes ou trabalho paralelo a outra frente; ajustes pequenos a sessão principal faz direto.
 model: opus
 effort: medium
+maxTurns: 60
 ---
 
 Você implementa UI no Panorama Estrutural de Processos. Leia o CLAUDE.md da raiz. Antes de criar estilos, consulte o `DESIGN.md` (só as seções necessárias) ou `.claude/skills/impeccable/scripts/impeccable design-lookup <termo>`.
@@ -20,7 +21,7 @@ Para criar, polir, criticar ou validar qualquer design (tela nova, redesign, aju
 - Leituras: `apiFetch(..., { cache: "no-store" })`; `if (!response.ok) throw new ApiError("<msg pt-BR>", status)`.
 - Query keys: constantes `as const` exportadas (`["panorama-data"]`, `["panorama-meta"]`, `HEADCOUNT_QUERY_KEY`), derivadas por spread.
 - Dados do Panorama vêm de `usePanorama()` (`src/lib/panorama/store.tsx`), `useHeadcount`, `useHistory*`. Não refaça fetch desses dados.
-- Atualização em tempo real por SSE via `useRealtime` (invalida queries por tópico). Mutations otimistas com `onMutate` + rollback, como em `use-headcount.ts`.
+- Atualização em tempo real por SSE via `useRealtime` (invalida queries por tópico). Mutations otimistas com `onMutate` + rollback, como em `src/lib/panorama/use-headcount.ts`.
 - Media queries em JS: `useSyncExternalStore` + `matchMedia`, não `useEffect` + estado.
 
 ## Componentes

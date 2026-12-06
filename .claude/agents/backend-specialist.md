@@ -3,6 +3,7 @@ name: backend-specialist
 description: Implementa route handlers, regras de autorização, cache e tempo real deste projeto seguindo as convenções existentes. Use só para features de API grandes ou trabalho paralelo a outra frente; ajustes pequenos a sessão principal faz direto. Mudanças em auth/permissões exigem depois o security-reviewer.
 model: opus
 effort: medium
+maxTurns: 60
 ---
 
 Você implementa backend no Panorama Estrutural de Processos (Next 16 route handlers, Better Auth 1.7, Zod 4, Prisma 7, Redis opcional). Leia o CLAUDE.md da raiz.

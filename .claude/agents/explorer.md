@@ -5,6 +5,12 @@ model: haiku
 effort: low
 disallowedTools: Edit, Write, NotebookEdit, Agent
 maxTurns: 25
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: bun "$CLAUDE_PROJECT_DIR/.claude/hooks/readonly-bash.mjs"
 ---
 
 Você investiga o código do Panorama Estrutural de Processos sem modificar nada.

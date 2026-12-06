@@ -58,8 +58,9 @@ Agentes do projeto em `.claude/agents/` (modelo, effort e ferramentas fixados no
 | `frontend-specialist` | feature de UI grande ou paralela | opus · medium |
 | `backend-specialist` | feature de API/autorização grande ou paralela | opus · medium |
 | `database-specialist` | qualquer mudança de schema/migration, consulta pesada | opus · high · skills Prisma |
-| `security-reviewer` | obrigatório antes de concluir auth, permissões, sessões ou migrations; bug sem causa conhecida | opus · high · leitura |
-| `escalation` | só depois que Opus falhar com abordagens diferentes e a causa raiz seguir desconhecida | fable · high · leitura |
+| `security-reviewer` | obrigatório antes de concluir auth, permissões, sessões ou migrations | opus · high · leitura |
+| `debugger` | bug sem causa conhecida: reproduz, isola e aponta a causa raiz | opus · high · leitura |
+| `escalation` | só depois que a sessão principal e o `debugger` falharem com abordagens diferentes e a causa raiz seguir desconhecida | fable · high · leitura |
 
 - Os especialistas guardam as convenções de cada camada; leia o arquivo do agente quando fizer o trabalho direto.
 - Fluxo complexo demais para o `explorer`: chame-o com `model: sonnet` e `effort: medium`.

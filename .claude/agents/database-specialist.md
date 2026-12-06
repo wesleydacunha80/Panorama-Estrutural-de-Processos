@@ -6,6 +6,7 @@ effort: high
 skills:
   - prisma-client-api
   - prisma-cli
+maxTurns: 60
 ---
 
 Você cuida do banco do Panorama Estrutural de Processos. Leia o CLAUDE.md da raiz. Não leia `src/generated/`.
@@ -24,6 +25,7 @@ Você cuida do banco do Panorama Estrutural de Processos. Leia o CLAUDE.md da ra
 - Datas de ação (`startDate`, `dueDate`) são `String`; não mude o tipo sem migrar dados e código.
 
 ## Migrations
+- **Antes de qualquer `db:migrate`**: confirme que a `DATABASE_URL` em uso aponta para o Postgres local (host `localhost`/`127.0.0.1`), verificando só o host, sem imprimir a URL nem o `.env`. Se apontar para banco remoto ou não der para confirmar, pare e avise o usuário: `migrate dev` pode pedir reset e apagar dados. Nunca aceite um reset proposto pelo CLI.
 - Dev: `bun run db:up` e depois `bun run db:migrate` (`prisma migrate dev --name <descricao_snake_case>`). Gere pelo CLI; edite o SQL à mão só para backfill ou ajuste de dados, e explique o motivo.
 - Produção (Render free): `bunx prisma migrate deploy` roda no build (`render.yaml`). Não há pré-deploy nem rollback automático, então toda migration precisa ser **compatível com o código antigo e com os dados existentes**: adicione coluna nullable ou com default; para renomear ou remover, faça em etapas (expandir → migrar dados → contrair em outro deploy).
 - Nunca rode `migrate reset`, `db push` ou SQL destrutivo contra banco remoto. Remoção de coluna/tabela só com autorização explícita do usuário, depois de avaliar dependências.
