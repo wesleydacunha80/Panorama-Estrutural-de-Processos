@@ -1,5 +1,6 @@
 "use client";
 
+import { JolivanLogo } from "@/components/jolivan-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -218,17 +219,7 @@ export function AppHeader({
             aria-label="Jolivan Processos"
             className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            {/* Logo vermelha: precisa de fundo claro para ler sobre o navy. */}
-            <span className="flex h-8 shrink-0 items-center rounded-lg bg-white px-2 ring-1 ring-white/20">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/jolivan.webp"
-                alt="Jolivan"
-                width={528}
-                height={82}
-                className="h-4 w-auto"
-              />
-            </span>
+            <JolivanLogo className="h-5 w-auto shrink-0" />
             <span
               className={cn(
                 // Abaixo de 360px só cabe a logo ao lado do menu da conta.

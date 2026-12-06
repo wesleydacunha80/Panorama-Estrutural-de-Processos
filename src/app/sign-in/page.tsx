@@ -1,5 +1,6 @@
 "use client";
 
+import { JolivanLogo } from "@/components/jolivan-logo";
 import { useState } from "react";
 import { EyeIcon, EyeOffIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -112,17 +113,7 @@ export default function SignInPage() {
       />
       <div className="flex w-full max-w-md flex-col items-center gap-6">
         <div className="sign-in-enter flex flex-col items-center gap-3 text-center">
-          {/* Logo vermelha: fundo branco garante leitura também no tema escuro. */}
-          <span className="flex items-center rounded-2xl bg-white px-5 py-3.5 shadow-lg shadow-black/5 ring-1 ring-black/5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/jolivan.webp"
-              alt="Jolivan"
-              width={528}
-              height={82}
-              className="h-8 w-auto"
-            />
-          </span>
+          <JolivanLogo className="h-10 w-auto text-primary" />
           <h1 className="text-xl font-semibold tracking-tight">Processos</h1>
         </div>
         <Card className="sign-in-enter w-full shadow-xl shadow-black/5 [--enter-delay:60ms]">
