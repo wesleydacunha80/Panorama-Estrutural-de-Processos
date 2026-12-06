@@ -1,0 +1,10 @@
+# Comando de build e diretório de publicação continuam definidos no painel da Netlify.
+
+[build.environment]
+  # O scanner de segredos da Netlify trata o valor de toda variável de ambiente
+  # como segredo. BETTER_AUTH_TRUSTED_ORIGINS contém só origens públicas — a
+  # mesma URL da API do desktop que aparece em next.config.ts e em
+  # src-tauri/tauri.conf.json —, então o scan bloqueava o deploy sem motivo.
+  # Os segredos de verdade (BETTER_AUTH_SECRET, DATABASE_URL, REDIS_URL...)
+  # continuam sendo verificados.
+  SECRETS_SCAN_OMIT_KEYS = "BETTER_AUTH_TRUSTED_ORIGINS"
