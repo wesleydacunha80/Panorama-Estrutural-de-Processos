@@ -5,6 +5,7 @@ import { daysUntil, deadlineLabel, pluralize } from "@/lib/panorama/format";
 import { isStepLate, stepsOverview } from "@/lib/panorama/steps";
 import type { Action, ActionStep } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
+import { formatResponsibles, stepResponsibles } from "@/lib/panorama/responsibles";
 
 /** Quantas ações mostrar; o restante fica no link para o plano. */
 const ACTION_LIMIT = 5;
@@ -82,7 +83,7 @@ export function ActionStepsOverview({
         <ul className="-mx-4 mt-2 divide-y divide-border border-y border-border">
           {rows.slice(0, ACTION_LIMIT).map(({ action, next }) => {
             const days = daysUntil(next.dueDate, today);
-            const responsible = next.responsible || action.responsible;
+            const responsible = formatResponsibles(stepResponsibles(next, action));
             return (
               <li key={action.id}>
                 <button

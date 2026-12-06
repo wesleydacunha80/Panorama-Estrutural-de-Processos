@@ -1,4 +1,3 @@
-import { ToastProvider } from "@/components/ui/toast";
 import {
   SessionGate,
   SessionHeader,
@@ -10,8 +9,7 @@ export const metadata = { title: "Histórico de alterações" };
 
 export default function AdminHistoryPage() {
   return (
-    <ToastProvider>
-      <SessionGate require="admin">
+    <SessionGate require="admin">
         <SessionPanoramaProvider>
           <div className="flex min-h-screen flex-col bg-background">
             <SessionHeader variant="admin" current="history" />
@@ -35,7 +33,6 @@ export default function AdminHistoryPage() {
             </main>
           </div>
         </SessionPanoramaProvider>
-      </SessionGate>
-    </ToastProvider>
+    </SessionGate>
   );
 }

@@ -11,7 +11,7 @@ import type { Action, ActionStep } from "../src/lib/panorama/types";
 const TODAY = "2026-12-06";
 
 function step(id: string, overrides: Partial<ActionStep> = {}): ActionStep {
-  return { id, title: `Etapa ${id}`, responsible: "", dueDate: "2026-12-10", done: false, notes: "", ...overrides };
+  return { id, title: `Etapa ${id}`, responsibles: [], dueDate: "2026-12-10", done: false, notes: "", ...overrides };
 }
 
 function action(id: string, overrides: Partial<Action> = {}): Action {
@@ -21,7 +21,7 @@ function action(id: string, overrides: Partial<Action> = {}): Action {
     areaId: "a1",
     problem: "",
     action: `Ação ${id}`,
-    responsible: "Maria Souza",
+    responsibles: ["Maria Souza"],
     priority: "media",
     status: "pendente",
     startDate: "",
@@ -54,10 +54,10 @@ describe("collectMyItems", () => {
   test("etapa vazia herda o responsável; ação com etapas minhas não se repete", () => {
     const items = collectMyItems(
       [
-        action("A-1", { steps: [step("s1"), step("s2", { responsible: "Pedro Lima" })] }),
+        action("A-1", { steps: [step("s1"), step("s2", { responsibles: ["Pedro Lima"] })] }),
         action("A-2"),
-        action("A-3", { steps: [step("s3", { responsible: "Pedro Lima" })] }),
-        action("A-4", { responsible: "Pedro Lima", steps: [step("s4", { responsible: "maria souza" })] }),
+        action("A-3", { steps: [step("s3", { responsibles: ["Pedro Lima"] })] }),
+        action("A-4", { responsibles: ["Pedro Lima"], steps: [step("s4", { responsibles: ["maria souza"] })] }),
       ],
       "Maria Souza",
       TODAY,

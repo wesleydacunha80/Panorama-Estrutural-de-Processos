@@ -1,0 +1,94 @@
+# Backup diário do banco de produção (Prisma Postgres).
+#
+# - Roda todo dia às 03:00 (horário de Brasília) e também manualmente
+#   (Actions → "Backup do banco" → Run workflow).
+# - `pg_dump` completo (formato custom), conferido com `pg_restore --list` e
+#   criptografado com AES-256 (gpg) antes de sair do runner: o dump tem hashes de
+#   senha e sessões, então nunca fica em texto puro no GitHub.
+# - Guardado como artefato do workflow por 30 dias.
+#
+# Secrets necessários (Settings → Secrets and variables → Actions):
+#   BACKUP_DATABASE_URL  conexão direta do banco (postgres://..., a mesma do DATABASE_URL de produção)
+#   BACKUP_PASSPHRASE    senha longa para criptografar; guarde-a fora do GitHub
+#
+# Restaurar (num banco NOVO, nunca direto por cima de produção):
+#   gpg --decrypt --output panorama.dump panorama-AAAA-MM-DD.dump.gpg
+#   pg_restore --no-owner --no-privileges --dbname "postgres://...banco-novo..." panorama.dump
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC = 03:00 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Conferir secrets
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::Defina os secrets BACKUP_DATABASE_URL e BACKUP_PASSPHRASE."
+            exit 1
+          fi
+
+      # O pg_dump precisa ser da mesma versão do servidor ou mais novo
+      # (o Prisma Postgres de produção está no PostgreSQL 19).
+      - name: Instalar cliente PostgreSQL 19
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-19
+          /usr/lib/postgresql/19/bin/pg_dump --version
+
+      - name: Gerar e conferir o dump
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          BIN=/usr/lib/postgresql/19/bin
+          "$BIN/pg_dump" --format=custom --compress=9 --no-owner --no-privileges \
+            --dbname "$DATABASE_URL" --file panorama.dump
+          # Dump ilegível ou sem as tabelas principais = falha (e aviso por e-mail do GitHub).
+          "$BIN/pg_restore" --list panorama.dump > toc.txt
+          for table in area process action action_step user_area process_headcount "user" session; do
+            grep -qE "TABLE DATA public \"?${table}\"? " toc.txt \
+              || { echo "::error::Tabela ${table} ausente no dump."; exit 1; }
+          done
+          ls -lh panorama.dump
+
+      - name: Criptografar
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          NAME="panorama-$(date -u +%Y-%m-%d).dump.gpg"
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            --output "$NAME" panorama.dump
+          shred -u panorama.dump toc.txt
+          echo "BACKUP_FILE=$NAME" >> "$GITHUB_ENV"
+
+      - name: Guardar backup (30 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0

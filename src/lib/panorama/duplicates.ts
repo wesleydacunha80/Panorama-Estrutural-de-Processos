@@ -9,7 +9,7 @@ const actionKey = (action: Action) =>
     action.processId,
     normalizeName(action.problem),
     normalizeName(action.action),
-    normalizeName(action.responsible),
+    action.responsibles.map(normalizeName),
     action.startDate,
     action.dueDate,
   ]);

@@ -124,6 +124,10 @@ function sameProcess(a: Process, b: Process) {
   );
 }
 
+function sameList(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
 function sameSteps(a: ActionStep[], b: ActionStep[]) {
   return (
     a.length === b.length &&
@@ -132,7 +136,7 @@ function sameSteps(a: ActionStep[], b: ActionStep[]) {
       return (
         step.id === other.id &&
         step.title === other.title &&
-        step.responsible === other.responsible &&
+        sameList(step.responsibles, other.responsibles) &&
         step.dueDate === other.dueDate &&
         step.done === other.done &&
         step.notes === other.notes
@@ -147,7 +151,7 @@ function sameAction(a: Action, b: Action) {
     a.areaId === b.areaId &&
     a.problem === b.problem &&
     a.action === b.action &&
-    a.responsible === b.responsible &&
+    sameList(a.responsibles, b.responsibles) &&
     a.priority === b.priority &&
     a.status === b.status &&
     a.startDate === b.startDate &&

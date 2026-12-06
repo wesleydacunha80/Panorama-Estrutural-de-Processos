@@ -70,7 +70,8 @@ jobs:
       - name: Gerar o APK
         run: bun run android:build --target aarch64 armv7
         env:
-          NEXT_PUBLIC_API_URL: https://panorama-estrutural-de-processos.vercel.app
+          # Igual ao padrão de next.config.ts e ao connect-src de src-tauri/tauri.conf.json.
+          NEXT_PUBLIC_API_URL: https://jolivan-pr.wdcsystems.tech
 
       - uses: actions/upload-artifact@v4
         with:

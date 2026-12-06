@@ -20,7 +20,7 @@ const action = {
   processId: "P-1",
   problem: "1.044 complementos de 2025",
   action: "Direcionamento de responsavel para emissão",
-  responsible: "Weder",
+  responsibles: ["Weder"],
   priority: "media",
   status: "em-andamento",
   startDate: "2026-11-01",
@@ -50,7 +50,7 @@ describe("histórico de alterações", () => {
   });
 
   test("alteração guarda antes e depois e os campos mudados", () => {
-    const edited = { ...action, responsible: "Ana", dueDate: "2026-12-20" };
+    const edited = { ...action, responsibles: ["Ana"], dueDate: "2026-12-20" };
     const [change] = diffDocuments(doc([action]), doc([edited]));
     expect(change).toMatchObject({
       entity: "action",
@@ -60,7 +60,7 @@ describe("histórico de alterações", () => {
       before: action,
       after: edited,
     });
-    expect(changedActionFields(action, edited)).toEqual(["responsible", "dueDate"]);
+    expect(changedActionFields(action, edited)).toEqual(["responsibles", "dueDate"]);
   });
 
   test("criação e exclusão", () => {

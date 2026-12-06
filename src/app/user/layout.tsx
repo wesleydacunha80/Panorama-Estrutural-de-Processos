@@ -1,4 +1,3 @@
-import { ToastProvider } from "@/components/ui/toast";
 import {
   SessionGate,
   SessionHeader,
@@ -10,17 +9,15 @@ import type { ReactNode } from "react";
 // proteger a área — funciona na web e no app desktop (export estático).
 export default function UserLayout({ children }: { children: ReactNode }) {
   return (
-    <ToastProvider>
-      <SessionGate require="user">
-        <SessionPanoramaProvider>
-          <div className="min-h-screen font-sans">
-            <SessionHeader />
-            <main className="mx-auto max-w-375 px-4 py-6 sm:px-6">
-              {children}
-            </main>
-          </div>
-        </SessionPanoramaProvider>
-      </SessionGate>
-    </ToastProvider>
+    <SessionGate require="user">
+      <SessionPanoramaProvider>
+        <div className="min-h-screen font-sans">
+          <SessionHeader />
+          <main className="mx-auto max-w-375 px-4 py-6 sm:px-6">
+            {children}
+          </main>
+        </div>
+      </SessionPanoramaProvider>
+    </SessionGate>
   );
 }

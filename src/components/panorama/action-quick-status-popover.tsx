@@ -47,7 +47,7 @@ function toInput(action: Action, status: ManualActionStatus): ActionInput {
     areaId: action.areaId,
     problem: action.problem,
     action: action.action,
-    responsible: action.responsible,
+    responsibles: action.responsibles,
     priority: action.priority,
     status,
     startDate: action.startDate,

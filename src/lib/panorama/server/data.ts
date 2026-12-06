@@ -3,6 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import type { HeadcountData } from "@/lib/panorama/headcount";
+import { readResponsibles } from "@/lib/panorama/responsibles";
 import type {
   ActionPriority,
   ActionStatus,
@@ -81,7 +82,9 @@ export async function readPanoramaDocument(): Promise<PanoramaData> {
       areaId: action.areaId,
       problem: action.problem,
       action: action.action,
-      responsible: action.responsible,
+      // Normaliza e, se a lista estiver vazia, recupera do texto legado (linha
+      // gravada por um servidor antigo durante o deploy ou após um rollback).
+      responsibles: readResponsibles(action),
       priority: action.priority as ActionPriority,
       status: action.status as ActionStatus,
       startDate: action.startDate,
@@ -91,7 +94,7 @@ export async function readPanoramaDocument(): Promise<PanoramaData> {
       steps: action.steps.map((step) => ({
         id: step.id,
         title: step.title,
-        responsible: step.responsible,
+        responsibles: readResponsibles(step),
         dueDate: step.dueDate,
         done: step.done,
         notes: step.notes,

@@ -23,6 +23,7 @@ import {
   type Process,
 } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
+import { formatResponsibles } from "@/lib/panorama/responsibles";
 
 /** Em aberto primeiro, pelo prazo mais próximo; concluídas no fim. */
 function compareByUrgency(a: Action, b: Action) {
@@ -143,7 +144,7 @@ export function ActionCards({
             <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span className="flex min-w-0 items-center gap-1">
                 <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
-                <span className="truncate">{action.responsible}</span>
+                <span className="truncate">{formatResponsibles(action.responsibles)}</span>
               </span>
               {days !== null ? (
                 <span

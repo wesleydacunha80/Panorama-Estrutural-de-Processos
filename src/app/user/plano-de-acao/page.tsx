@@ -64,6 +64,7 @@ import {
 } from "@/components/panorama/plano/delete-actions-dialog";
 import { UNDO_DELETE_MS, usePanorama } from "@/lib/panorama/store";
 import { formatDate, todayISO } from "@/lib/panorama/format";
+import { formatResponsibles, legacyResponsibles } from "@/lib/panorama/responsibles";
 import {
   applySteps,
   DUE_SOON_DAYS,
@@ -238,7 +239,7 @@ const REQUIRED_ACTION_FIELDS = [
   "processId",
   "problem",
   "action",
-  "responsible",
+  "responsibles",
 ] as const satisfies readonly (keyof ActionInput)[];
 
 const REQUIRED_FIELD_LABELS: Record<
@@ -249,7 +250,7 @@ const REQUIRED_FIELD_LABELS: Record<
   processId: "Processo",
   problem: "Problema / oportunidade",
   action: "Ação proposta",
-  responsible: "Responsável",
+  responsibles: "Responsável",
 };
 
 // Ícone de "sinal" por nível (padrão Linear/Jira): a prioridade fica legível
@@ -266,7 +267,8 @@ function toActionInput(action: Action): ActionInput {
     areaId: action.areaId,
     problem: action.problem,
     action: action.action,
-    responsible: action.responsible,
+    // Lista, ou o texto "Ana, Bruno" vindo da edição/colagem na grade.
+    responsibles: legacyResponsibles(action.responsibles),
     priority: action.priority,
     // "Atrasada" vem do prazo e nunca é gravada (legado vira "em andamento").
     status: storedActionStatus(action.status),
@@ -362,7 +364,14 @@ function getAreaFilterFromParam(value: string | null): string[] {
 }
 
 /** Filtros da lista; cada um pode esconder uma ação. */
-type PlanFilterKey = "search" | "area" | "process" | "status" | "priority" | "steps";
+type PlanFilterKey =
+  | "search"
+  | "area"
+  | "process"
+  | "status"
+  | "priority"
+  | "responsible"
+  | "steps";
 
 type PlanFilters = {
   term: string;
@@ -370,8 +379,31 @@ type PlanFilters = {
   processes: string[];
   statuses: ActionStatus[];
   priorities: ActionPriority[];
+  /** Chaves em minúsculas (ver `responsibleKey`). */
+  responsibles: string[];
   steps: StepFilter[];
 };
+
+/** Mesmo nome com outra caixa ("ana" / "Ana") é a mesma pessoa. */
+function responsibleKey(name: string) {
+  return name.toLocaleLowerCase("pt-BR");
+}
+
+/**
+ * Responsáveis da ação e das etapas (etapa sem responsável segue os da ação,
+ * que já estão na lista). Nome exibido = primeira grafia encontrada.
+ */
+function actionResponsibles(action: Action): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const name of [
+    ...action.responsibles,
+    ...action.steps.flatMap((step) => step.responsibles),
+  ]) {
+    const key = responsibleKey(name);
+    if (!names.has(key)) names.set(key, name);
+  }
+  return names;
+}
 
 /** Busca: ID, textos, responsáveis (da ação e das etapas), área e processo. */
 function matchesSearch(
@@ -385,8 +417,8 @@ function matchesSearch(
     action.id,
     action.problem,
     action.action,
-    action.responsible,
-    ...action.steps.flatMap((step) => [step.title, step.responsible]),
+    ...action.responsibles,
+    ...action.steps.flatMap((step) => [step.title, ...step.responsibles]),
     areaById.get(action.areaId)?.name ?? "",
     processById.get(action.processId)?.name ?? "",
   ]
@@ -418,6 +450,12 @@ function filtersHiding(
   }
   if (filters.priorities.length > 0 && !filters.priorities.includes(action.priority)) {
     hiding.push("priority");
+  }
+  if (filters.responsibles.length > 0) {
+    const names = actionResponsibles(action);
+    if (!filters.responsibles.some((key) => names.has(key))) {
+      hiding.push("responsible");
+    }
   }
   if (
     filters.steps.length > 0 &&
@@ -493,6 +531,7 @@ export default function PlanoDeAcaoPage() {
     hydrated,
     scheduleRemoveActions,
     updateAction,
+    updateActions,
     permissions,
     canEditProcess,
   } = usePanorama();
@@ -536,6 +575,8 @@ export default function PlanoDeAcaoPage() {
     setStepFilter(getStepFilterFromParam(requestedSteps));
   }
   const [priorityFilter, setPriorityFilter] = useState<ActionPriority[]>([]);
+  // Responsáveis (da ação ou de alguma etapa): basta um dos marcados.
+  const [responsibleFilter, setResponsibleFilter] = useState<string[]>([]);
   // Só no celular: os filtros começam recolhidos.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dialog, setDialog] = useState<ActionDialogState>(null);
@@ -571,6 +612,7 @@ export default function PlanoDeAcaoPage() {
         processes: processFilter,
         statuses: statusFilter,
         priorities: priorityFilter,
+        responsibles: responsibleFilter,
         steps: stepFilter,
       },
       todayISO(),
@@ -582,6 +624,7 @@ export default function PlanoDeAcaoPage() {
     if (hiding.includes("process")) setProcessFilter([]);
     if (hiding.includes("status")) setStatusFilter([]);
     if (hiding.includes("priority")) setPriorityFilter([]);
+    if (hiding.includes("responsible")) setResponsibleFilter([]);
     if (hiding.includes("steps")) setStepFilter([]);
     setReveal({ id: reveal.id, ready: true });
   }
@@ -663,6 +706,21 @@ export default function PlanoDeAcaoPage() {
       }));
   }, [actions, areaById, areaFilter, processes]);
 
+  // Uma opção por pessoa (sem diferenciar maiúsculas), em ordem alfabética.
+  const responsibleOptions = useMemo(() => {
+    const options = new Map<string, { label: string; count: number }>();
+    for (const action of actions) {
+      for (const [key, name] of actionResponsibles(action)) {
+        const option = options.get(key);
+        if (option) option.count += 1;
+        else options.set(key, { label: name, count: 1 });
+      }
+    }
+    return [...options]
+      .map(([value, option]) => ({ value, ...option }))
+      .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+  }, [actions]);
+
   const stepOptions = useMemo(() => {
     const today = todayISO();
     return STEP_FILTERS.map((filter) => ({
@@ -683,6 +741,7 @@ export default function PlanoDeAcaoPage() {
       processes: processFilter,
       statuses: statusFilter,
       priorities: priorityFilter,
+      responsibles: responsibleFilter,
       steps: stepFilter,
     };
     const matches = actions.filter(
@@ -700,6 +759,7 @@ export default function PlanoDeAcaoPage() {
     priorityFilter,
     processById,
     processFilter,
+    responsibleFilter,
     search,
     statusFilter,
     stepFilter,
@@ -711,6 +771,7 @@ export default function PlanoDeAcaoPage() {
     processFilter.length > 0,
     statusFilter.length > 0,
     priorityFilter.length > 0,
+    responsibleFilter.length > 0,
     stepFilter.length > 0,
   ].filter(Boolean).length;
 
@@ -720,6 +781,7 @@ export default function PlanoDeAcaoPage() {
     processFilter.length > 0 ||
     statusFilter.length > 0 ||
     priorityFilter.length > 0 ||
+    responsibleFilter.length > 0 ||
     stepFilter.length > 0;
 
   const handleExport = useCallback(
@@ -744,6 +806,8 @@ export default function PlanoDeAcaoPage() {
       const reverted = new Set<string>();
       const messages = new Set<string>();
       const changedColumns = new Map<string, Set<string>>();
+      // Todas as linhas alteradas vão num único salvamento (colar 20 linhas = 1 PATCH).
+      const updates: { id: string; input: ReturnType<typeof toActionInput> }[] = [];
       for (const change of details.changes) {
         const columns = changedColumns.get(change.rowId) ?? new Set<string>();
         columns.add(change.columnId);
@@ -772,8 +836,11 @@ export default function PlanoDeAcaoPage() {
         // Campos obrigatórios nunca podem ficar vazios: se a edição (digitação,
         // Delete, recortar, colar ou desfazer) os esvaziar, volta o valor salvo.
         for (const field of REQUIRED_ACTION_FIELDS) {
-          if (!String(input[field] ?? "").trim()) {
-            input[field] = current[field];
+          const value = input[field];
+          const empty = Array.isArray(value) ? value.length === 0 : !String(value ?? "").trim();
+          if (empty) {
+            if (field === "responsibles") input.responsibles = current.responsibles;
+            else input[field] = current[field];
             reverted.add(REQUIRED_FIELD_LABELS[field]);
           }
         }
@@ -851,8 +918,9 @@ export default function PlanoDeAcaoPage() {
             input.status = "em-andamento";
         }
 
-        updateAction(id, input);
+        updates.push({ id, input });
       }
+      updateActions(updates);
 
       if (reverted.size > 0) {
         const fields = [...reverted].join(", ");
@@ -881,7 +949,7 @@ export default function PlanoDeAcaoPage() {
       permissions.action.updateDueDate,
       processes,
       toast,
-      updateAction,
+      updateActions,
     ],
   );
 
@@ -1060,12 +1128,14 @@ export default function PlanoDeAcaoPage() {
         meta: { label: "Ação proposta", variant: "long-text" },
       },
       {
-        id: "responsible",
-        accessorKey: "responsible",
-        header: "Responsável",
-        size: 160,
+        // Texto "Ana, Bruno": a grade grava o texto editado/colado em
+        // row.responsibles e `toActionInput` o converte de volta em lista.
+        id: "responsibles",
+        accessorFn: (row) => formatResponsibles(row.responsibles),
+        header: "Responsáveis",
+        size: 180,
         minSize: 120,
-        meta: { label: "Responsável", variant: "text" },
+        meta: { label: "Responsáveis", variant: "text" },
       },
       {
         id: "priority",
@@ -1435,6 +1505,7 @@ export default function PlanoDeAcaoPage() {
     setProcessFilter([]);
     setStatusFilter([]);
     setPriorityFilter([]);
+    setResponsibleFilter([]);
     setStepFilter([]);
   }
 
@@ -1671,6 +1742,17 @@ export default function PlanoDeAcaoPage() {
                 )
               }
               className="w-full sm:w-52 sm:shrink-0"
+            />
+
+            <FacetedFilter
+              label="Responsável"
+              allLabel="Todos os responsáveis"
+              searchPlaceholder="Buscar responsável…"
+              emptyText="Nenhum responsável encontrado."
+              options={responsibleOptions}
+              value={responsibleFilter}
+              onValueChange={setResponsibleFilter}
+              className="w-full sm:w-56 sm:shrink-0"
             />
 
             <FacetedFilter

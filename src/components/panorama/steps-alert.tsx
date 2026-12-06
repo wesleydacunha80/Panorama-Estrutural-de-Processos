@@ -12,6 +12,7 @@ import {
 } from "@/lib/panorama/steps";
 import type { Action, ActionStep } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
+import { formatResponsibles, stepResponsibles } from "@/lib/panorama/responsibles";
 
 /** Quantas etapas listar em cada aviso. */
 const STEP_LIMIT = 6;
@@ -181,7 +182,7 @@ function AlertSection({
             )}
           >
             {rows.slice(0, STEP_LIMIT).map(({ action, step }) => {
-              const responsible = step.responsible || action.responsible;
+              const responsible = formatResponsibles(stepResponsibles(step, action));
               return (
                 <li key={`${action.id}:${step.id}`} className="max-w-full">
                   <button

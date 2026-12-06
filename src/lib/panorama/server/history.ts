@@ -8,6 +8,7 @@ import {
   type HistoryEntity,
   type HistoryEntry,
 } from "@/lib/panorama/history";
+import { readResponsibles } from "@/lib/panorama/responsibles";
 import type { PanoramaData } from "@/lib/panorama/types";
 
 /** Dias de retenção: `CHANGE_HISTORY_DAYS` ou 30. */
@@ -66,6 +67,26 @@ type Row = {
   after: unknown;
 };
 
+/**
+ * Versões de ação gravadas antes de "vários responsáveis" têm `responsible`
+ * (texto): viram `responsibles` (lista), na ação e nas etapas, para comparar e
+ * restaurar como as versões novas.
+ */
+function normalizeSnapshot(entity: string, value: unknown): unknown {
+  if (entity !== "action" || !value || typeof value !== "object") return value ?? null;
+  const { responsible: _legacy, ...action } = value as Record<string, unknown>;
+  void _legacy;
+  const steps = Array.isArray(action.steps)
+    ? action.steps.map((step: unknown) => {
+        if (!step || typeof step !== "object") return step;
+        const { responsible: _stepLegacy, ...rest } = step as Record<string, unknown>;
+        void _stepLegacy;
+        return { ...rest, responsibles: readResponsibles(step) };
+      })
+    : action.steps;
+  return { ...action, responsibles: readResponsibles(value), steps };
+}
+
 function toEntry(row: Row): HistoryEntry {
   return {
     id: row.id,
@@ -74,8 +95,8 @@ function toEntry(row: Row): HistoryEntry {
     entity: row.entity as HistoryEntity,
     entityId: row.entityId,
     kind: row.kind as HistoryEntry["kind"],
-    before: (row.before ?? null) as HistoryEntry["before"],
-    after: (row.after ?? null) as HistoryEntry["after"],
+    before: normalizeSnapshot(row.entity, row.before) as HistoryEntry["before"],
+    after: normalizeSnapshot(row.entity, row.after) as HistoryEntry["after"],
   };
 }
 

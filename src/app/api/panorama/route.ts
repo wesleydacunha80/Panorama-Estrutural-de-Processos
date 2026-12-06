@@ -1,5 +1,14 @@
 import { prisma } from "@/lib/prisma";
-import { panoramaDataSchema } from "@/lib/panorama/schema";
+import { panoramaDataSchema, panoramaPatchSchema } from "@/lib/panorama/schema";
+import type { IncomingPanoramaData } from "@/lib/panorama/access-rules";
+import { applyPanoramaPatch, isEmptyPatch } from "@/lib/panorama/patch";
+import {
+  diffForStorage,
+  hasBrokenReferences,
+  hasDuplicateIds,
+  isEmptyDiff,
+} from "@/lib/panorama/storage-diff";
+import { writeStorageDiff } from "@/lib/panorama/server/persist";
 import {
   editableScopeJson,
   getPanoramaAccess,
@@ -18,15 +27,35 @@ import {
   readPanoramaDocument,
 } from "@/lib/panorama/server/data";
 import { duplicateDenied } from "@/lib/panorama/duplicates";
+import { massDeleteDenied } from "@/lib/panorama/mass-delete";
 import { applySteps } from "@/lib/panorama/steps";
+import { formatResponsibles } from "@/lib/panorama/responsibles";
 import type { PanoramaData } from "@/lib/panorama/types";
 import { emitRealtimeEvent } from "@/lib/realtime";
 import { recordDocumentChanges } from "@/lib/panorama/server/history";
 
+/**
+ * Clientes antigos (aba aberta, app desktop desatualizado) leem `responsible`
+ * como texto: vai junto, com a lista unida. Os novos usam só `responsibles`.
+ */
+function withLegacyResponsible(document: PanoramaData) {
+  return {
+    ...document,
+    actions: document.actions.map((action) => ({
+      ...action,
+      responsible: formatResponsibles(action.responsibles),
+      steps: action.steps.map((step) => ({
+        ...step,
+        responsible: formatResponsibles(step.responsibles),
+      })),
+    })),
+  };
+}
+
 /** Estado que a tela guarda: o recorte do usuário e a versão dele. */
 function stateJson(document: PanoramaData, access: PanoramaAccess) {
   return {
-    data: scopeDocument(document, access),
+    data: withLegacyResponsible(scopeDocument(document, access)),
     // O que dá para editar dentro do recorte (null = tudo); o PUT revalida.
     editable: editableScopeJson(document, access),
     // Perfil atual no banco: a tela usa este, não o do cookie de sessão.
@@ -69,38 +98,86 @@ export async function GET() {
   return Response.json(stateJson(document, access));
 }
 
+async function readJson(request: Request): Promise<{ body: unknown } | null> {
+  try {
+    return { body: await request.json() };
+  } catch {
+    return null;
+  }
+}
+
+function invalid(issues: unknown) {
+  return Response.json({ error: "Dados inválidos.", issues }, { status: 400 });
+}
+
+/** Documento inteiro (clientes antigos). Grava só o que mudou. */
 export async function PUT(request: Request) {
   const access = await getPanoramaAccess();
   if (!access) return unauthorized();
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "JSON inválido." }, { status: 400 });
-  }
+  const json = await readJson(request);
+  if (!json) return Response.json({ error: "JSON inválido." }, { status: 400 });
+  const parsed = panoramaDataSchema.safeParse(json.body);
+  if (!parsed.success) return invalid(parsed.error.issues);
 
-  const parsed = panoramaDataSchema.safeParse(body);
-  if (!parsed.success) {
+  const { baseUpdatedAt, ...sent } = parsed.data;
+  // Documento vazio nunca é gravado (incidente de 06/12/2026).
+  if (sent.areas.length + sent.processes.length + sent.actions.length === 0) {
     return Response.json(
-      { error: "Dados inválidos.", issues: parsed.error.issues },
+      { error: "Documento vazio: nada foi salvo.", code: "empty-document" },
       { status: 400 },
     );
   }
+  // Sem a versão de base não há como saber sobre o que a alteração foi feita
+  // (ex.: tela que ainda não carregou os dados): recusa e devolve o estado atual.
+  if (!baseUpdatedAt) return staleResponse(access);
+  return saveDocument(access, baseUpdatedAt, () => sent);
+}
 
+/** Alteração parcial: só os itens criados/alterados e os ids removidos. */
+export async function PATCH(request: Request) {
+  const access = await getPanoramaAccess();
+  if (!access) return unauthorized();
+
+  const json = await readJson(request);
+  if (!json) return Response.json({ error: "JSON inválido." }, { status: 400 });
+  const parsed = panoramaPatchSchema.safeParse(json.body);
+  if (!parsed.success) return invalid(parsed.error.issues);
+
+  const { baseUpdatedAt, ...patch } = parsed.data;
+  if (isEmptyPatch(patch)) {
+    return Response.json({ error: "Nada a salvar." }, { status: 400 });
+  }
+  // O patch vale sobre o recorte que o usuário enxerga.
+  return saveDocument(access, baseUpdatedAt, (before) =>
+    applyPanoramaPatch<IncomingPanoramaData["actions"][number], IncomingPanoramaData>(
+      before,
+      patch,
+    ),
+  );
+}
+
+async function saveDocument(
+  access: PanoramaAccess,
+  baseUpdatedAt: string,
+  build: (before: PanoramaData) => IncomingPanoramaData,
+) {
   // Permissões (RBAC do Better Auth) + escopo: compara com o que o usuário
   // enxergava e recusa qualquer alteração que o perfil não permite.
   const current = await readPanoramaDocument();
   const before = scopeDocument(current, access);
-  const { baseUpdatedAt, ...sent } = parsed.data;
-  const incoming = withSavedSteps(before, sent);
-  if (baseUpdatedAt && baseUpdatedAt !== current.updatedAt) {
+  const incoming = withSavedSteps(before, build(before));
+  if (baseUpdatedAt !== current.updatedAt) {
     // Reenvio de algo que já foi salvo (a resposta se perdeu): confirma sem regravar.
     const resent = { ...incoming, actions: incoming.actions.map(applySteps) };
     if (!sameDocument(before, resent)) return staleResponse(access);
+    // Com PATCH isto só prova que ESTE envio já está no servidor, não que a tela
+    // do cliente está em dia: `resent` impede o cliente de adotar a versão nova
+    // como base dos próximos envios (eles levariam cópias velhas de itens).
     return Response.json({
       ...stateJson(current, access),
       savedVersion: current.updatedAt,
+      resent: true,
     });
   }
   const denied = validateChanges(before, incoming, access);
@@ -115,6 +192,44 @@ export async function PUT(request: Request) {
   // Cadastro repetido (duplo envio, outra aba): recusa sem gravar nada.
   const duplicate = duplicateDenied(current, document);
   if (duplicate) return Response.json({ error: duplicate }, { status: 409 });
+  // Exclusão em massa num único salvamento: recusa sem gravar nada.
+  const massDelete = massDeleteDenied(current, document);
+  if (massDelete) {
+    console.warn("Panorama: salvamento recusado por exclusão em massa", {
+      userId: access.userId,
+      areas: `${current.areas.length}->${document.areas.length}`,
+      processes: `${current.processes.length}->${document.processes.length}`,
+      actions: `${current.actions.length}->${document.actions.length}`,
+    });
+    return Response.json(
+      { error: massDelete, code: "mass-delete", state: stateJson(current, access) },
+      { status: 422 },
+    );
+  }
+  // Ids repetidos (ex.: item fora do escopo reenviado como novo): recusa, para
+  // nunca sobrescrever um item que o usuário não enxerga.
+  if (hasDuplicateIds(document)) {
+    return Response.json({ error: "Dados inválidos: itens repetidos." }, { status: 400 });
+  }
+  // Item apontando para área/processo excluído: a exclusão apagaria o item em
+  // cascata, sem histórico e sem a trava de exclusão em massa. Recusa.
+  if (hasBrokenReferences(document)) {
+    return Response.json(
+      {
+        error:
+          "Exclusão recusada: ainda há processos ou ações vinculados. Mova ou exclua esses itens antes.",
+      },
+      { status: 409 },
+    );
+  }
+  // Grava só as linhas que mudaram; sem mudança, não toca no banco.
+  const diff = diffForStorage(current, document);
+  if (isEmptyDiff(diff)) {
+    return Response.json({
+      ...stateJson(current, access),
+      savedVersion: current.updatedAt,
+    });
+  }
   // Sempre maior que a versão anterior, mesmo no mesmo milissegundo.
   const currentVersion = new Date(current.updatedAt);
   const now = new Date(Math.max(Date.now(), currentVersion.getTime() + 1));
@@ -145,94 +260,20 @@ export async function PUT(request: Request) {
       });
       if (count === 0) throw new StaleDocumentError();
 
-      // Substituição completa do documento.
-      await tx.action.deleteMany();
-      await tx.processDimension.deleteMany();
-      await tx.process.deleteMany();
-      await tx.area.deleteMany();
-
-      await tx.area.createMany({
-        data: document.areas.map((area, index) => ({
-          id: area.id,
-          name: area.name,
-          color: area.color,
-          order: index,
-        })),
-      });
-
-      await tx.process.createMany({
-        data: document.processes.map((process) => ({
-          id: process.id,
-          areaId: process.areaId,
-          name: process.name,
-          status: process.status,
-          icon: process.icon,
-          manager: process.manager,
-          scope: process.scope,
-          updatedAt: new Date(process.updatedAt),
-        })),
-      });
-
-      await tx.processDimension.createMany({
-        data: document.processes.flatMap((process) =>
-          process.dimensions.map((dimension) => ({
-            processId: process.id,
-            dimension,
-          })),
-        ),
-      });
-
-      await tx.action.createMany({
-        data: document.actions.map((action) => ({
-          id: action.id,
-          processId: action.processId,
-          areaId: action.areaId,
-          problem: action.problem,
-          action: action.action,
-          responsible: action.responsible,
-          priority: action.priority,
-          status: action.status,
-          startDate: action.startDate,
-          dueDate: action.dueDate,
-          progress: action.progress,
-          notes: action.notes,
-          createdAt: new Date(action.createdAt),
-        })),
-      });
-
-      // As etapas antigas saem em cascata com as ações.
-      await tx.actionStep.createMany({
-        data: document.actions.flatMap((action) =>
-          action.steps.map((step, index) => ({
-            id: step.id,
-            actionId: action.id,
-            title: step.title,
-            responsible: step.responsible,
-            dueDate: step.dueDate,
-            done: step.done,
-            notes: step.notes,
-            order: index,
-          })),
-        ),
-      });
+      // Só as linhas que mudaram (antes: o documento inteiro, a cada clique).
+      await writeStorageDiff(tx, diff);
 
       // Remove vínculos de usuários com áreas/processos que deixaram de existir.
-      await tx.userArea.deleteMany({
-        where: { areaId: { notIn: document.areas.map((area) => area.id) } },
-      });
-      await tx.userProcess.deleteMany({
-        where: {
-          processId: { notIn: document.processes.map((process) => process.id) },
-        },
-      });
-      // Idem para os dados da aba Pessoas de processos excluídos.
-      const removedProcesses = {
-        where: {
-          processId: { notIn: document.processes.map((process) => process.id) },
-        },
-      };
-      await tx.processHeadcount.deleteMany(removedProcesses);
-      await tx.processHeadcountTarget.deleteMany(removedProcesses);
+      if (diff.areas.removed.length) {
+        await tx.userArea.deleteMany({ where: { areaId: { in: diff.areas.removed } } });
+      }
+      if (diff.processes.removed.length) {
+        const removedProcesses = { where: { processId: { in: diff.processes.removed } } };
+        await tx.userProcess.deleteMany(removedProcesses);
+        // Idem para os dados da aba Pessoas de processos excluídos.
+        await tx.processHeadcount.deleteMany(removedProcesses);
+        await tx.processHeadcountTarget.deleteMany(removedProcesses);
+      }
       if (autoAssigned.length > 0) {
         await tx.userProcess.createMany({
           data: autoAssigned.map((processId) => ({
@@ -242,7 +283,9 @@ export async function PUT(request: Request) {
           skipDuplicates: true,
         });
       }
-    });
+      // Um update por linha alterada: mover um processo com centenas de ações
+      // passa dos 5 s padrão num banco remoto.
+    }, { timeout: 30_000 });
   } catch (error) {
     if (error instanceof StaleDocumentError) return staleResponse(access);
     console.error("Erro ao persistir panorama:", error);
@@ -262,7 +305,8 @@ export async function PUT(request: Request) {
 
   // Expira o cache na hora e responde com o que acabou de ser salvo.
   invalidatePanoramaDocument();
-  invalidateHeadcount();
+  // A aba Pessoas só muda quando processo é excluído (dados dele são apagados).
+  if (diff.processes.removed.length) invalidateHeadcount();
   // Notifica outras sessões/instâncias em tempo real.
   emitRealtimeEvent({ topic: "panorama", type: "updated", entity: "document" });
   const savedDocument = await readPanoramaDocument();

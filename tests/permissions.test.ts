@@ -43,7 +43,7 @@ function action(id: string, processId: string, areaId: string, extra: Partial<Ac
     areaId,
     problem: "Problema",
     action: "Ação",
-    responsible: "Fulano",
+    responsibles: ["Fulano"],
     priority: "alta",
     status: "pendente",
     startDate: "2026-11-01",
@@ -375,7 +375,7 @@ describe("etapas da ação", () => {
   const step = (id: string, extra: Partial<ActionStep> = {}): ActionStep => ({
     id,
     title: `Etapa ${id}`,
-    responsible: "",
+    responsibles: [],
     dueDate: "2026-11-15",
     done: false,
     notes: "",
