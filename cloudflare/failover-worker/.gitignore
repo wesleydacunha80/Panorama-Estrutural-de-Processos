@@ -1,0 +1,4 @@
+.wrangler/
+node_modules/
+# Config real (account_id, id do KV, URLs das origens): só local. Modelo em wrangler.example.toml.
+wrangler.toml

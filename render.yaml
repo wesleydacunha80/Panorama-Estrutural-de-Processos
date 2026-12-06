@@ -15,7 +15,7 @@ services:
     buildCommand: bun install --frozen-lockfile && bunx prisma migrate deploy && bun run build
     # Direto no Next (sem `bun run`) para receber o SIGTERM nos deploys.
     startCommand: node_modules/.bin/next start
-    healthCheckPath: /sign-in
+    healthCheckPath: /api/health
     envVars:
       - key: BUN_VERSION
         value: 1.4.5

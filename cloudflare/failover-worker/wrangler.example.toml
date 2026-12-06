@@ -1,0 +1,40 @@
+# Worker de failover Netlify → Render para jolivan-pr.wdcsystems.tech.
+# Modelo versionado. Copie para wrangler.toml (ignorado pelo git) e preencha:
+# cp wrangler.example.toml wrangler.toml
+# Deploy pela CLI: `bunx wrangler login` e `bunx wrangler deploy` nesta pasta.
+# (Ou cole src/index.js no editor do painel e configure lá o mesmo que está aqui.)
+name = "jolivan-failover"
+account_id = "SEU_ACCOUNT_ID"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# O registro DNS jolivan-pr precisa estar PROXIED (nuvem laranja). O destino do
+# registro não importa: o Worker chama as ORIGINS direto.
+routes = [
+  { pattern = "jolivan-pr.wdcsystems.tech/*", zone_name = "wdcsystems.tech" },
+]
+
+# Verifica, a cada 5 min, só as origens fora do ar (e as de KEEP_WARM).
+# Com tudo saudável, não faz nenhuma requisição.
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Crie com: bunx wrangler kv namespace create jolivan-failover-state
+# e cole o id retornado.
+[[kv_namespaces]]
+binding = "FAILOVER_STATE"
+id = "ID_DO_NAMESPACE_KV"
+
+[vars]
+# Origens em ordem de prioridade, separadas por vírgula (quantas quiser).
+# Endereços padrão das hospedagens, não o domínio público.
+ORIGINS = "https://SEU-SITE.netlify.app,https://SEU-SERVICO.onrender.com"
+# Tempo até os headers antes de passar para a próxima (não vale para a última).
+ORIGIN_TIMEOUT_MS = "10000"
+# Opcional: origens pingadas em toda execução do cron (HEAD, sem corpo).
+# Ponha o Render aqui para ele não dormir: o failover não espera ~1 min de
+# cold start, ao custo de ~290 pings por dia. Vazio = gasto mínimo de rede.
+KEEP_WARM = ""
+
+[observability]
+enabled = true
