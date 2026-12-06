@@ -22,7 +22,7 @@
 ## Não leia (custo alto, sem valor)
 
 `node_modules/`, `.next/`, `out/`, `src/generated/`, `backups/`, `references/` (imagens), `bun.lock`, `package-lock.json`.
-`DESIGN.md` e `RELATORIO-port-next-para-tauri.md` são longos: leia apenas a seção necessária e só quando a tarefa for de design/Tauri.
+`DESIGN.md` é um mapa curto do design system; o texto completo fica em `.impeccable/design-full.md` (leia só a seção necessária). `RELATORIO-port-next-para-tauri.md` é longo: só para tarefas de Tauri, por seção.
 
 ## Regras
 
