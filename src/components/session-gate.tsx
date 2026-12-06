@@ -4,34 +4,12 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { authClient } from "@/lib/auth-client";
-import { canRegisterUsers, panoramaPermissions, toAppRole } from "@/lib/permissions";
+import { redirectFor, type SessionRequirement } from "@/lib/session-access";
 import { PanoramaProvider } from "@/lib/panorama/store";
 
 type SessionData = NonNullable<ReturnType<typeof authClient.useSession>["data"]>;
 
-/**
- * Regras de acesso por área (as mesmas que as páginas aplicavam no servidor):
- * - `user`: qualquer sessão;
- * - `admin`: somente admin (demais vão ao dashboard);
- * - `areas`: perfis que gerenciam áreas;
- * - `register-users`: perfis não-admin com `user:create`.
- */
-export type SessionRequirement = "user" | "admin" | "areas" | "register-users";
-
-function redirectFor(requirement: SessionRequirement, role: string | null | undefined) {
-  const appRole = toAppRole(role);
-  switch (requirement) {
-    case "admin":
-      return appRole === "admin" ? null : "/user/dashboard";
-    case "areas":
-      return panoramaPermissions(appRole).area.create ? null : "/user/panorama";
-    case "register-users":
-      if (appRole === "admin") return "/admin";
-      return canRegisterUsers(appRole) ? null : "/user/panorama";
-    default:
-      return null;
-  }
-}
+export type { SessionRequirement };
 
 const SessionContext = createContext<SessionData | null>(null);
 

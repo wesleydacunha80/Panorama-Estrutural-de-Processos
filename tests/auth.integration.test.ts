@@ -198,8 +198,10 @@ describe.skipIf(Boolean(skipReason))("seed + admin (integração como browser)",
       "utf8",
     );
     expect(source).toContain("createAuthClient");
-    expect(source).not.toMatch(/baseURL\s*:/);
-    expect(source).toContain("adminClient()");
+    // Na web não há baseURL (usa a origem da página); só o desktop (bearer) define uma.
+    expect(source.match(/baseURL\s*:/g)).toHaveLength(1);
+    expect(source).toMatch(/USE_BEARER_AUTH\s*\?\s*\{\s*baseURL:\s*API_BASE_URL/);
+    expect(source).toContain("adminClient(");
   });
 
   test("cadastro público está desabilitado", async () => {
@@ -284,9 +286,10 @@ describe.skipIf(Boolean(skipReason))("seed + admin (integração como browser)",
       redirect: "manual",
       headers: { Cookie: userCookie, Accept: "text/html" },
     });
+    // Com cookie o proxy deixa passar; o conteúdo é montado no cliente (SessionGate).
     expect(response.status).toBe(200);
-    const html = await response.text();
-    expect(html).toContain("Dashboard");
+    expect(response.headers.get("location")).toBeNull();
+    expect(await response.text()).toContain("Carregando...");
   });
 
   test("usuário anônimo não pode acessar /user/dashboard", async () => {
@@ -299,16 +302,20 @@ describe.skipIf(Boolean(skipReason))("seed + admin (integração como browser)",
     expect(response.headers.get("location")).toContain("/sign-in");
   });
 
-  test("usuário comum não pode acessar /admin e é redirecionado ao dashboard", async () => {
-    const response = await fetch(`${origin}/admin`, {
-      redirect: "manual",
-      headers: { Cookie: userCookie, Accept: "text/html" },
+  test("usuário comum não pode listar usuários (dados de /admin)", async () => {
+    // /admin é protegido no cliente (SessionGate → /user/dashboard, ver
+    // tests/session-access.test.ts); a barreira real é a API de usuários.
+    const denied = await fetch(`${origin}/api/admin/users`, {
+      headers: { Cookie: userCookie },
     });
-    // redirect() em rota protegida é transmitido via payload RSC (status 200).
-    const html = await response.text();
-    expect(response.status).toBe(200);
-    expect(html).toContain("NEXT_REDIRECT");
-    expect(html).toContain("/user/dashboard");
+    expect(denied.status).toBe(403);
+
+    const allowed = await fetch(`${origin}/api/admin/users`, {
+      headers: { Cookie: adminCookie },
+    });
+    expect(allowed.status).toBe(200);
+    const data = await allowed.json();
+    expect(data.users.map((user: { email: string }) => user.email)).toContain(userEmail);
   });
 
   test("admin redefine a senha de um usuário", async () => {
@@ -382,7 +389,7 @@ describe.skipIf(Boolean(skipReason))("seed + admin (integração como browser)",
     });
     expect(response.status).toBe(200);
     const html = await response.text();
-    expect(html).toContain("Usuários");
+    expect(html).toContain("<title>Usuários");
   });
 
   test("sign-out invalida a sessão do admin", async () => {

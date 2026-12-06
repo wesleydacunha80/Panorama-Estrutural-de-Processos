@@ -4,6 +4,8 @@ description: Sala de controle dos processos da empresa — status, eixos e plano
 colors:
   primary: "oklch(0.555 0.1794 257.44)"
   primary-foreground: "oklch(1 0 0)"
+  action: "oklch(0.555 0.1794 257.44)"
+  action-foreground: "oklch(1 0 0)"
   navy: "oklch(0.2813 0.0692 252.26)"
   navy-foreground: "oklch(0.9738 0.0086 247.91)"
   background: "oklch(0.957 0.0063 255.48)"
@@ -79,8 +81,8 @@ spacing:
   "6": "1.5rem"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.primary-foreground}"
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.action-foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
     padding: "0 0.625rem"
@@ -200,7 +202,7 @@ Uma paleta de neutros azulados com dois azuis de marca e uma camada semântica v
 **Character:** Uma única família sans neutra e muito legível, trabalhada por peso e tamanho em vez de contraste entre fontes. Os títulos usam `tracking-tight` e peso 600–700. Números vivem em `tabular-nums` para que colunas e indicadores não dancem.
 
 ### Hierarchy
-- **Display** (700, 1.875rem, line-height 1, tabular): números de KPI no dashboard, no panorama, no demograma e no centro dos donuts. Desce para 1.5rem no celular.
+- **Display** (700, 1.875rem, line-height 1, tabular): números de KPI no dashboard, no panorama, no demograma e no centro dos donuts. Nos KPIs começa em 1.5rem e sobe para 1.875rem a partir de `sm` (`md` no demograma); o centro dos donuts fica fixo em 1.875rem.
 - **Headline** (700, 1.5rem, tracking-tight): o `h1` de cada tela (`PanoramaShell`), com 1.25rem no celular. As telas de admin usam 600.
 - **Title** (600, 1rem, leading-snug, tracking-tight): títulos de card e de diálogo.
 - **Body** (400–500, 0.875rem, ~1.43): o texto padrão de botões, campos, tabelas e descrições. Descrições longas param em `max-w-3xl`.
@@ -228,7 +230,7 @@ O sistema é plano em repouso, e a sombra marca camada. Cards e estatísticas se
 
 ### Shadow Vocabulary
 - **Repouso de card** (`box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 3px 0 rgb(0 0 0 / 0.03)` + anel `foreground/8%`): todo card.
-- **Botão primário** (`shadow-xs` tingida de `primary/20%`): dá ao botão de ação um leve relevo da própria cor.
+- **Botão primário** (`shadow-xs` tingida de `action/20%`; `black/25%` no escuro): dá ao botão de ação um leve relevo da própria cor.
 - **Barra fixa** (`0 1px 0 0 rgb(0 0 0 / 0.04), 0 4px 16px -8px rgb(0 0 0 / 0.25)`, invertida no rodapé): header e abas, combinada com `backdrop-blur-md` sobre `navy/90`.
 - **Camada flutuante** (`shadow-2xl shadow-black/10` + anel `foreground/10%`): diálogos, alertas e barra de ações em massa.
 
@@ -243,17 +245,17 @@ Os cantos são suaves e partem de um único raio base de 0.625rem (`--radius`), 
 
 ### Buttons
 Compactos e precisos: muitos cabem numa linha, e cada clique dá uma resposta curta e física.
-- **Shape:** cantos suaves (`rounded-lg`, 0.625rem), altura de 2rem no padrão (1.5rem xs, 1.75rem sm, 2.25rem lg), padding horizontal de 0.625rem e ícones de 1rem.
-- **Primary:** Azul Sinal com texto branco e sombra tingida; o hover baixa para 90% de opacidade.
+- **Shape:** cantos suaves (`rounded-lg`, 0.625rem), altura de 2rem no padrão (1.5rem xs, 1.75rem sm, 2.25rem lg), padding horizontal de 0.625rem e ícones de 1rem. Os tamanhos `xs` e `sm` usam um raio menor (`min(radius-md, 10–12px)`).
+- **Primary:** pinta com o token `action` (Azul Sinal no claro, o azul do `navy` no escuro), texto branco e sombra tingida; o hover baixa para 90% de opacidade.
 - **Navy (confirmação):** Marinho de Comando com `hover:bg-navy/90`. É a ação principal de diálogos e de telas de cadastro ("Salvar", "Nova área").
-- **Outline / Secondary / Ghost:** fundo da página com borda, véu `secondary` e transparente. Todos passam para `muted` no hover e ficam marcados quando `aria-expanded`.
+- **Outline / Secondary / Ghost:** fundo da página com borda, véu `secondary` e transparente. Outline e Ghost passam para `muted` no hover; Secondary escurece 5% em direção ao texto. Todos ficam marcados quando `aria-expanded`.
 - **Destructive:** tinta vermelha de 10% com texto vermelho. Nunca é sólido.
 - **Hover / Focus / Active:** transição de 150ms em `--ease-out`; foco com borda `ring` e anel de 3px a 50%; escala 0.97 ao pressionar (só com `motion-safe` e nunca em gatilhos de popup); desabilitado a 50% de opacidade.
 
 ### Chips
 - **Status:** 11px semibold, `rounded-md`, tinta de 10% da cor do status, anel interno de 33% e ícone de 0.75rem antes do rótulo.
 - **Prioridade (Alta / Média / Baixa):** a mesma forma em vermelho, âmbar ou ardósia.
-- **Dimensão (Pe / Pr / T):** etiqueta mínima de 10px, borda neutra e fundo `muted`, com a descrição no `title`.
+- **Dimensão (Pe / Pr / T):** etiqueta mínima de 10px, cantos `rounded`, borda neutra e fundo `muted/70`, com a descrição no `title`.
 - **Badge genérico:** pílula de 1.25rem, 0.75rem medium.
 
 ### Cards / Containers
@@ -262,7 +264,7 @@ Compactos e precisos: muitos cabem numa linha, e cada clique dá uma resposta cu
 - **Shadow Strategy:** repouso de card (ver Elevation).
 - **Border:** anel de 8% (10% no escuro), não `border`.
 - **Internal Padding:** 1rem; 0.75rem em `size="sm"`. O rodapé fica em `bg-muted/50` com borda superior.
-- **Stat:** variante de card para KPIs, com rótulo em `muted-foreground`, valor em 1.5rem e indicador opcional em pílula ou quadrado tingido.
+- **KPIs:** as telas montam o próprio markup (valor Display, rótulo em `muted-foreground`). O componente `src/components/ui/stat.tsx` (valor 1.5rem medium, indicador em pílula ou quadrado tingido) existe, mas hoje não é usado em nenhuma tela.
 
 ### Inputs / Fields
 - **Style:** 2rem de altura, borda `input` de 1px, fundo transparente (`input/30` no escuro) e `rounded-lg`. O texto é 1rem no celular (evita o zoom do iOS) e 0.875rem a partir de md.
@@ -270,7 +272,7 @@ Compactos e precisos: muitos cabem numa linha, e cada clique dá uma resposta cu
 - **Error / Disabled:** `aria-invalid` deixa a borda vermelha com anel vermelho de 20%; desabilitado usa `input/50` com opacidade de 50%. Campos de senha escondem o botão nativo de revelar e usam o próprio.
 
 ### Navigation
-- **Barra superior:** 3.5rem, marinho a 95% com desfoque, fixa no topo e igual nos dois temas. A marca tem selo quadrado com gradiente branco sutil, ícone `Layers` e "Panorama Estrutural" com o subtítulo "Processos · Status · Plano de ação".
+- **Barra superior:** 3.5rem, marinho a 90% com `backdrop-blur-md` (95% sólido onde não há `backdrop-filter`), fixa no topo e igual nos dois temas. A marca tem selo quadrado com gradiente branco sutil, ícone `Layers` e "Panorama Estrutural" com o subtítulo "Processos · Status · Plano de ação".
 - **Abas (topo):** pílulas de 2rem com texto a 70% de opacidade. Hover em `white/8`. A aba ativa tem `white/15` com anel interno de 12% e `aria-current="page"`.
 - **Abas (rodapé, < lg):** ícone de 1.25rem dentro de uma pílula (`white/18` quando ativa) sobre um rótulo curto de 10px. Ao navegar, fecha o modal aberto antes.
 

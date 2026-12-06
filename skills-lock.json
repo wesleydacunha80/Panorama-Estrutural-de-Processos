@@ -7,13 +7,6 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
-    "animate-expo": {
-      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
-      "computedHash": "f221c9cfe03d9255ac3e2383bfb8b1481036142fe2fe9567403eb071d21092bb",
-      "skillPath": "skills/animate-expo/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github"
-    },
     "animation-performance": {
       "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
       "computedHash": "1ff92f577fc2b7781ed622fd4eb5e514c252cf5cb95c3661743cd127ee01290a",
@@ -173,39 +166,9 @@
       "source": "prisma/skills",
       "sourceType": "github"
     },
-    "prisma-compute": {
-      "computedHash": "cabeeb82b7e1287f34eaceb36e5a33aef09519e7958d77998e736774704c978b",
-      "skillPath": "prisma-compute/SKILL.md",
-      "source": "prisma/skills",
-      "sourceType": "github"
-    },
-    "prisma-database-setup": {
-      "computedHash": "0e11bb75ddfba8c6ee3dd776742699f7fe993d530497273232f1ffac80025e15",
-      "skillPath": "prisma-database-setup/SKILL.md",
-      "source": "prisma/skills",
-      "sourceType": "github"
-    },
-    "prisma-driver-adapter-implementation": {
-      "computedHash": "cc487f1bf36f616ddb3a9478b3527d288dd706d77a9e5dbee9af52dca1eee8e4",
-      "skillPath": "prisma-driver-adapter-implementation/SKILL.md",
-      "source": "prisma/skills",
-      "sourceType": "github"
-    },
-    "prisma-mongodb-upgrade": {
-      "computedHash": "7496b8a66a2ed10cf5a530c838edeadf299f1ba16baa7513910bdc7264b4648f",
-      "skillPath": "prisma-mongodb-upgrade/SKILL.md",
-      "source": "prisma/skills",
-      "sourceType": "github"
-    },
     "prisma-orm-setup": {
       "computedHash": "643210c92e79d080e8edb7fb7c13d939faa016f346c52bb54ee41796894d5e9e",
       "skillPath": "prisma-orm-setup/SKILL.md",
-      "source": "prisma/skills",
-      "sourceType": "github"
-    },
-    "prisma-postgres": {
-      "computedHash": "d1622693b450df943ad90194efd2e95637d73aec0edf7e03b1ad17648d29c93b",
-      "skillPath": "prisma-postgres/SKILL.md",
       "source": "prisma/skills",
       "sourceType": "github"
     },
@@ -218,12 +181,6 @@
     "prisma-postgres-upgrade": {
       "computedHash": "c96f63fb78ee8580c041543ec37e78043a942d6d6f1a28627326faaab3c11ed3",
       "skillPath": "prisma-postgres-upgrade/SKILL.md",
-      "source": "prisma/skills",
-      "sourceType": "github"
-    },
-    "prisma-upgrade-v7": {
-      "computedHash": "9a65f02d4ae2f3d1e81efb6be888f33a083b1c06d866ff5f762cc30786e4c8ce",
-      "skillPath": "prisma-upgrade-v7/SKILL.md",
       "source": "prisma/skills",
       "sourceType": "github"
     },
@@ -253,13 +210,6 @@
       "computedHash": "89ca7fde92a69aec2cf7407d29058c5428e17d228e2578c79e0129d128524f38",
       "skillPath": "better-auth/twoFactor/SKILL.md",
       "source": "better-auth/skills",
-      "sourceType": "github"
-    },
-    "write-swift": {
-      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
-      "computedHash": "8e4baab8638930f60e44545f9cc2ec61b0ee18b1b9b18aafe29ebc0bdd6972b8",
-      "skillPath": "skills/write-swift/SKILL.md",
-      "source": "emilkowalski/skills",
       "sourceType": "github"
     }
   },
