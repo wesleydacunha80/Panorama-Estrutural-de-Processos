@@ -1,6 +1,6 @@
 "use client";
 
-import { JolivanLogo, ProcessosWordmark } from "@/components/jolivan-logo";
+import { JolivanLogo, PrsWordmark } from "@/components/jolivan-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -216,11 +216,11 @@ export function AppHeader({
         >
           <Link
             href={variant === "admin" ? "/user/dashboard" : "/"}
-            aria-label="Jolivan Processos"
+            aria-label="Jolivan PRS"
             className="flex min-w-0 shrink-0 items-end gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <JolivanLogo className="h-5 w-auto shrink-0" />
-            <ProcessosWordmark
+            <PrsWordmark
               className={cn(
                 // Mesma altura de letra da logo (12px), alinhada pela base.
                 // Em telas estreitas só cabe a logo ao lado do menu da conta.

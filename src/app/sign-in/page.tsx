@@ -1,6 +1,6 @@
 "use client";
 
-import { JolivanLogo, ProcessosWordmark } from "@/components/jolivan-logo";
+import { JolivanLogo, PrsWordmark } from "@/components/jolivan-logo";
 import { useState } from "react";
 import { EyeIcon, EyeOffIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -112,13 +112,12 @@ export default function SignInPage() {
         className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_50%_-10%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent)]"
       />
       <div className="flex w-full max-w-md flex-col items-center gap-6">
-        {/* Logo e "Processos" com a mesma largura, formando um bloco só. */}
-        <div className="sign-in-enter flex w-64 max-w-full flex-col gap-3">
-          <JolivanLogo className="h-auto w-full text-primary" />
-          <h1>
-            <ProcessosWordmark className="h-auto w-full" />
-          </h1>
-        </div>
+        {/* Larguras na proporção dos viewBox (528:203): as letras de "PRS"
+            ficam com a mesma altura das da logo, alinhadas pela base. */}
+        <h1 className="sign-in-enter flex w-80 max-w-full items-end gap-3">
+          <JolivanLogo className="h-auto min-w-0 flex-[528] text-primary" />
+          <PrsWordmark className="h-auto min-w-0 flex-[203]" />
+        </h1>
         <Card className="sign-in-enter w-full shadow-xl shadow-black/5 [--enter-delay:60ms]">
           <CardHeader>
             <CardTitle className="text-lg">Entrar</CardTitle>

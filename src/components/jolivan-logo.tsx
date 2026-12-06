@@ -28,30 +28,24 @@ export function JolivanLogo(props: SVGProps<SVGSVGElement>) {
 }
 
 /**
- * "PROCESSOS" desenhado com o mesmo esqueleto de letra da logo (altura 50,
- * mesmas espessuras e raios), para os dois lerem como uma marca só. Alinhe
- * pela base com a logo: a altura das letras dela é 50/82 da altura total.
+ * "PRS" desenhado com o mesmo esqueleto de letra da logo (altura 50, mesmas
+ * espessuras e raios), para os dois lerem como uma marca só. Alinhe pela base
+ * com a logo: a altura das letras dela é 50/82 da altura total.
  */
-export function ProcessosWordmark(props: SVGProps<SVGSVGElement>) {
+export function PrsWordmark(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 628.6 50"
+      viewBox="0 0 203 50"
       fill="currentColor"
       fillRule="evenodd"
       role="img"
-      aria-label="Processos"
+      aria-label="PRS"
       {...props}
     >
       <path transform="translate(0)" d="M0 0H50Q62 0 62 12V22Q62 34 50 34H14.5V50H0ZM14.5 12.7V21.3H44Q47.5 21.3 47.5 17.8V16.2Q47.5 12.7 44 12.7Z" />
       <path transform="translate(68.5)" d="M0 0H50Q62 0 62 12V22Q62 31 55 33.4L64 50H48L39.5 34H14.5V50H0ZM14.5 12.7V21.3H44Q47.5 21.3 47.5 17.8V16.2Q47.5 12.7 44 12.7Z" />
-      <path transform="translate(139)" d="M12 0H57.3Q69.3 0 69.3 12V38Q69.3 50 57.3 50H12Q0 50 0 38V12Q0 0 12 0ZM19 12.7Q15 12.7 15 16.7V33.3Q15 37.3 19 37.3H50Q54 37.3 54 33.3V16.7Q54 12.7 50 12.7Z" />
-      <path transform="translate(214.8)" d="M12 0H62V12.7H18.5Q14.5 12.7 14.5 16.7V33.3Q14.5 37.3 18.5 37.3H62V50H12Q0 50 0 38V12Q0 0 12 0Z" />
-      <path transform="translate(283.3)" d="M0 0H58V12.7H14.5V18.9H52V31.1H14.5V37.3H58V50H0Z" />
-      <path transform="translate(347.8)" d="M12 0H64V12.7H18Q14.5 12.7 14.5 15.8Q14.5 18.9 18 18.9H52Q64 18.9 64 30.9V38Q64 50 52 50H0V37.3H46Q49.5 37.3 49.5 34.2Q49.5 31.1 46 31.1H12Q0 31.1 0 19.1V12Q0 0 12 0Z" />
-      <path transform="translate(418.3)" d="M12 0H64V12.7H18Q14.5 12.7 14.5 15.8Q14.5 18.9 18 18.9H52Q64 18.9 64 30.9V38Q64 50 52 50H0V37.3H46Q49.5 37.3 49.5 34.2Q49.5 31.1 46 31.1H12Q0 31.1 0 19.1V12Q0 0 12 0Z" />
-      <path transform="translate(488.8)" d="M12 0H57.3Q69.3 0 69.3 12V38Q69.3 50 57.3 50H12Q0 50 0 38V12Q0 0 12 0ZM19 12.7Q15 12.7 15 16.7V33.3Q15 37.3 19 37.3H50Q54 37.3 54 33.3V16.7Q54 12.7 50 12.7Z" />
-      <path transform="translate(564.6)" d="M12 0H64V12.7H18Q14.5 12.7 14.5 15.8Q14.5 18.9 18 18.9H52Q64 18.9 64 30.9V38Q64 50 52 50H0V37.3H46Q49.5 37.3 49.5 34.2Q49.5 31.1 46 31.1H12Q0 31.1 0 19.1V12Q0 0 12 0Z" />
+      <path transform="translate(139)" d="M12 0H64V12.7H18Q14.5 12.7 14.5 15.8Q14.5 18.9 18 18.9H52Q64 18.9 64 30.9V38Q64 50 52 50H0V37.3H46Q49.5 37.3 49.5 34.2Q49.5 31.1 46 31.1H12Q0 31.1 0 19.1V12Q0 0 12 0Z" />
     </svg>
   );
 }
