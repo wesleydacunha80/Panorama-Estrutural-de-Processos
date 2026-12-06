@@ -72,7 +72,8 @@ function AlertDialogBackdrop({
 function AlertDialogContent({
   className,
   children,
-  showCloseButton = true,
+  // Alerta pede uma escolha explícita (Cancelar / confirmar): sem X por padrão.
+  showCloseButton = false,
   ref,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Popup> & {

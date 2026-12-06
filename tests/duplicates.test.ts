@@ -9,7 +9,7 @@ const process = (id: string, name: string, areaId = "a1"): Process => ({
   id, name, areaId, status: "ok", dimensions: [], icon: "layers", manager: "", scope: "", updatedAt: at,
 });
 const action = (id: string, dueDate = "2026-12-31"): Action => ({
-  id, processId: "p1", areaId: "a1", problem: "Fila", action: "Contratar", responsible: "Equipe",
+  id, processId: "p1", areaId: "a1", problem: "Fila", action: "Contratar", responsibles: ["Equipe"],
   priority: "alta", status: "pendente", startDate: "2026-12-01", dueDate, progress: 0, notes: "",
   steps: [], createdAt: at,
 });

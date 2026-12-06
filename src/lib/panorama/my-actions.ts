@@ -1,4 +1,5 @@
 import { isActionOverdue } from "./action-status";
+import { stepResponsibles } from "./responsibles";
 import { isStepLate } from "./steps";
 import type { Action, ActionStep } from "./types";
 
@@ -84,12 +85,11 @@ export function collectMyItems(
 
   for (const action of actions) {
     const actionDone = action.status === "concluida";
-    const ownsAction = isMine(action.responsible);
+    const ownsAction = action.responsibles.some(isMine);
     let stepsAdded = 0;
 
     for (const step of action.steps) {
-      const responsible = step.responsible.trim() || action.responsible;
-      if (!isMine(responsible)) continue;
+      if (!stepResponsibles(step, action).some(isMine)) continue;
       const done = step.done || actionDone;
       items.push({
         key: `step:${action.id}:${step.id}`,
@@ -117,6 +117,57 @@ export function collectMyItems(
     }
   }
 
+  return items;
+}
+
+/** Ações do plano em que o usuário é responsável (com ou sem etapas). */
+export function collectMyActionItems(
+  actions: Action[],
+  userName: string,
+  today: string,
+): MyItem[] {
+  const isMine = personMatcher(userName);
+  return actions
+    .filter((action) => action.responsibles.some(isMine))
+    .map((action) => {
+      const done = action.status === "concluida";
+      return {
+        key: `action:${action.id}`,
+        kind: "action" as const,
+        title: action.action,
+        dueDate: action.dueDate ?? "",
+        done,
+        overdue: isActionOverdue(action, today),
+        action,
+      };
+    });
+}
+
+/** Etapas em que o usuário é responsável (etapa sem responsável é do da ação). */
+export function collectMyStepItems(
+  actions: Action[],
+  userName: string,
+  today: string,
+): MyItem[] {
+  const isMine = personMatcher(userName);
+  const items: MyItem[] = [];
+  for (const action of actions) {
+    const actionDone = action.status === "concluida";
+    for (const step of action.steps) {
+      if (!stepResponsibles(step, action).some(isMine)) continue;
+      const done = step.done || actionDone;
+      items.push({
+        key: `step:${action.id}:${step.id}`,
+        kind: "step",
+        title: step.title,
+        dueDate: step.dueDate ?? "",
+        done,
+        overdue: !done && Boolean(step.dueDate) && isStepLate(step, today),
+        action,
+        step,
+      });
+    }
+  }
   return items;
 }
 

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { dimensionInfo, statusInfo } from "@/lib/panorama/lookup";
 import { formatPercent, percent, pluralize } from "@/lib/panorama/format";
 import { isStepLate } from "@/lib/panorama/steps";
+import { formatResponsibles, stepResponsibles } from "@/lib/panorama/responsibles";
 import { isActionOverdue } from "@/lib/panorama/action-status";
 import type {
   Action,
@@ -43,6 +44,12 @@ const DIMENSION_FOCUS: Record<string, string> = {
 const MAX_INSIGHTS = 9;
 /** Botões de ação por insight; o restante fica no link para o plano. */
 const MAX_ACTION_LINKS = 3;
+
+/** " · responsável: Ana" / " · responsáveis: Ana, Bruno" (vazio sem ninguém). */
+function ownerLabel(names: readonly string[]) {
+  if (!names.length) return "";
+  return ` · ${names.length > 1 ? "responsáveis" : "responsável"}: ${formatResponsibles(names)}`;
+}
 const STALE_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -159,7 +166,7 @@ export function computeInsights({
             ) : (
               " está atrasada"
             )}
-            {first.responsible ? ` · responsável: ${first.responsible}` : ""}.
+            {ownerLabel(first.responsibles)}.
           </>
         ) : (
           <>
@@ -180,7 +187,7 @@ export function computeInsights({
         .map((step) => ({
           action: a,
           step,
-          owner: step.responsible.trim() || a.responsible.trim(),
+          owners: stepResponsibles(step, a),
         })),
     )
     .sort((x, y) => x.step.dueDate.localeCompare(y.step.dueDate));
@@ -210,7 +217,7 @@ export function computeInsights({
           <>
             A etapa <strong>{first.step.title}</strong> ({first.action.id}) passou do
             prazo há <strong>{late}</strong> {pluralize(late, "dia", "dias")}
-            {first.owner ? ` · responsável: ${first.owner}` : ""}.
+            {ownerLabel(first.owners)}.
           </>
         ) : (
           <>
@@ -292,8 +299,9 @@ export function computeInsights({
           .
         </>
       ),
+      actions: [action],
       href: `/user/plano-de-acao?area=${encodeURIComponent(action.areaId)}&process=${encodeURIComponent(action.processId)}`,
-      cta: "Ver ação",
+      cta: "Ver no plano",
     });
   }
 
@@ -313,6 +321,8 @@ export function computeInsights({
           : <strong>{listNames(highIdle.map((a) => a.id))}</strong>.
         </>
       ),
+      // Botões para as primeiras; o link leva a todas as pendentes.
+      actions: actionLinks(highIdle).actions,
       href: "/user/plano-de-acao?status=pendente",
       cta: "Ver pendentes",
     });
@@ -323,8 +333,9 @@ export function computeInsights({
   if (openActions.length >= 4) {
     const byOwner = new Map<string, number>();
     for (const a of openActions) {
-      const owner = a.responsible.trim();
-      if (owner) byOwner.set(owner, (byOwner.get(owner) ?? 0) + 1);
+      for (const owner of a.responsibles) {
+        byOwner.set(owner, (byOwner.get(owner) ?? 0) + 1);
+      }
     }
     const top = [...byOwner.entries()].sort((a, b) => b[1] - a[1])[0];
     if (top && top[1] / openActions.length >= 0.5) {
@@ -349,8 +360,8 @@ export function computeInsights({
   // 6b. Concentração de etapas em aberto num único responsável (se já não foi citado acima).
   if (openSteps.length >= 4) {
     const byOwner = new Map<string, number>();
-    for (const { owner } of openSteps) {
-      if (owner) byOwner.set(owner, (byOwner.get(owner) ?? 0) + 1);
+    for (const { owners } of openSteps) {
+      for (const owner of owners) byOwner.set(owner, (byOwner.get(owner) ?? 0) + 1);
     }
     const top = [...byOwner.entries()].sort((a, b) => b[1] - a[1])[0];
     if (top && top[0] !== overloadedOwner && top[1] / openSteps.length >= 0.5) {
@@ -368,7 +379,7 @@ export function computeInsights({
           </>
         ),
         ...actionLinks(
-          openSteps.filter(({ owner }) => owner === top[0]).map(({ action }) => action),
+          openSteps.filter(({ owners }) => owners.includes(top[0])).map(({ action }) => action),
         ),
       });
     }
@@ -391,6 +402,7 @@ export function computeInsights({
           7 dias: <strong>{listNames(dueSoon.map((a) => a.id))}</strong>.
         </>
       ),
+      ...actionLinks(dueSoon),
     });
   }
 
@@ -431,6 +443,8 @@ export function computeInsights({
         const focus = ids
           .map((id) => DIMENSION_FOCUS[id])
           .filter(Boolean) as string[];
+        // "Causa mais comum: Processo, marcada em 13 de 14 processos em atenção"
+        // (o nome da dimensão não se confunde com a contagem de processos).
         const where =
           attention.length === 1
             ? "no único processo em atenção"
@@ -442,8 +456,9 @@ export function computeInsights({
           tone: "info",
           text: (
             <>
-              <strong>{listNames(labels, 3)}</strong>{" "}
-              {pluralize(ids.length, "aparece", "aparecem")} {where}
+              {pluralize(ids.length, "Causa mais comum", "Causas mais comuns")}:{" "}
+              <strong>{listNames(labels, 3)}</strong>,{" "}
+              {pluralize(ids.length, "marcada", "marcadas")} {where}
               {focus.length > 0 ? (
                 <>
                   : o foco deve ser <strong>{listNames(focus, 3)}</strong>

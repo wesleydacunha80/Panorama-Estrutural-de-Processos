@@ -24,6 +24,7 @@ model User {
   accounts      Account[]
   areaScopes    UserArea[]
   processScopes UserProcess[]
+  personalTasks PersonalTask[]
 
   role       String?
   banned     Boolean?  @default(false)
@@ -158,22 +159,26 @@ model ProcessDimension {
 }
 
 model Action {
-  id          String       @id
-  areaId      String
-  processId   String
-  area        Area         @relation(fields: [areaId], references: [id], onDelete: Cascade)
-  process     Process      @relation(fields: [processId], references: [id], onDelete: Cascade)
-  problem     String
-  action      String
-  responsible String
-  priority    String
-  status      String
-  startDate   String
-  dueDate     String
-  progress    Int
-  notes       String
-  createdAt   DateTime
-  steps       ActionStep[]
+  id           String       @id
+  areaId       String
+  processId    String
+  area         Area         @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  process      Process      @relation(fields: [processId], references: [id], onDelete: Cascade)
+  problem      String
+  action       String
+  /// Legado: os responsáveis unidos em texto, mantido em sincronia pelo servidor
+  /// para clientes antigos. Remover depois, com autorização (use `responsibles`).
+  responsible  String       @default("")
+  /// Responsáveis da ação (lista).
+  responsibles String[]     @default([])
+  priority     String
+  status       String
+  startDate    String
+  dueDate      String
+  progress     Int
+  notes        String
+  createdAt    DateTime
+  steps        ActionStep[]
 
   @@index([areaId])
   @@index([processId])
@@ -182,16 +187,19 @@ model Action {
 
 /// Etapas de uma ação, cada uma com seu prazo limite.
 model ActionStep {
-  id          String
-  actionId    String
-  action      Action  @relation(fields: [actionId], references: [id], onDelete: Cascade)
-  title       String
-  /// Vazio = o responsável da ação.
-  responsible String
-  dueDate     String
-  done        Boolean @default(false)
-  notes       String  @default("")
-  order       Int     @default(0)
+  id           String
+  actionId     String
+  action       Action   @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  title        String
+  /// Legado: os responsáveis unidos em texto, mantido em sincronia pelo servidor
+  /// para clientes antigos. Remover depois, com autorização (use `responsibles`).
+  responsible  String   @default("")
+  /// Responsáveis da etapa. Lista vazia = os responsáveis da ação.
+  responsibles String[] @default([])
+  dueDate      String
+  done         Boolean  @default(false)
+  notes        String   @default("")
+  order        Int      @default(0)
 
   @@id([actionId, id])
   @@map("action_step")
@@ -287,4 +295,25 @@ model ChangeLog {
   @@index([entity, entityId, at])
   @@index([at])
   @@map("change_log")
+}
+
+/// Tarefa pessoal da tela "Minhas tarefas": visível e editável só pelo dono.
+/// Concluídas ficam visíveis por DONE_VISIBLE_DAYS (src/lib/panorama/personal-tasks.ts).
+model PersonalTask {
+  /// uuid gerado no servidor.
+  id        String    @id
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  /// Observações livres; "" = sem observação (limite em MAX_TASK_NOTES_LENGTH).
+  notes     String    @default("")
+  /// AAAA-MM-DD (mesmo formato das datas de ação).
+  dueDate   String
+  done      Boolean   @default(false)
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId, done, dueDate])
+  @@map("personal_task")
 }

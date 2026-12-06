@@ -33,8 +33,14 @@ import type {
 import { dimensionInfo, statusInfo } from "./lookup";
 import { formatDate } from "./format";
 import { applySteps } from "./steps";
+import {
+  formatResponsibles,
+  normalizeResponsibles,
+  withResponsibleLists,
+} from "./responsibles";
 import { effectiveActionStatus, storedActionStatus } from "./action-status";
 import { ApiError, apiFetch, apiSave } from "@/lib/api";
+import { buildPanoramaPatch, isEmptyPatch, type PanoramaPatch } from "./patch";
 
 const QUERY_KEY = ["panorama-data"] as const;
 const META_QUERY_KEY = ["panorama-meta"] as const;
@@ -178,12 +184,20 @@ export function friendlySaveError(error: unknown): string {
   return "Não foi possível salvar. Tente de novo em instantes.";
 }
 
+/**
+ * Estado vindo do servidor com responsáveis sempre em lista: tira o texto
+ * legado `responsible` (não é reenviado) e aceita servidor antigo, sem lista.
+ */
+function normalizeServerState<T extends ServerState>(state: T): T {
+  return state.data ? { ...state, data: withResponsibleLists(state.data) } : state;
+}
+
 async function fetchPanorama(): Promise<ServerState> {
   const response = await apiFetch("/api/panorama", { cache: "no-store" });
   if (!response.ok) {
     throw new ApiError("Não foi possível carregar os dados do servidor.", response.status);
   }
-  return (await response.json()) as ServerState;
+  return normalizeServerState((await response.json()) as ServerState);
 }
 
 async function fetchPanoramaMeta(): Promise<PanoramaMeta> {
@@ -214,12 +228,12 @@ function cleanActionInput(input: ActionInput): ActionInput {
     status: storedActionStatus(input.status),
     problem: input.problem.trim(),
     action: input.action.trim(),
-    responsible: input.responsible.trim(),
+    responsibles: normalizeResponsibles(input.responsibles),
     notes: input.notes.trim(),
     steps: input.steps.map((step) => ({
       ...step,
       title: step.title.trim(),
-      responsible: step.responsible.trim(),
+      responsibles: normalizeResponsibles(step.responsibles),
       notes: step.notes.trim(),
     })),
   });
@@ -286,6 +300,11 @@ type PanoramaContextValue = {
   /** `onSaved` recebe o resultado do envio ao servidor (a tela já mudou antes). */
   addAction: (input: ActionInput, onSaved?: SaveCallback) => Action;
   updateAction: (id: string, input: ActionInput, onSaved?: SaveCallback) => void;
+  /** Várias ações num único salvamento (ex.: colar linhas na grade). */
+  updateActions: (
+    entries: { id: string; input: ActionInput }[],
+    onSaved?: SaveCallback,
+  ) => void;
   /**
    * Restaura uma versão do histórico: substitui a ação com o mesmo ID ou, se
    * ela foi excluída, recria com o mesmo ID (e as etapas da versão).
@@ -304,7 +323,6 @@ type PanoramaContextValue = {
   scheduleRemoveActions: (ids: string[]) => PendingActionsDelete;
   /** Envia já todas as exclusões que aguardam a janela de desfazer. */
   flushPendingDeletes: () => void;
-  resetAll: () => void;
   saveCatalog: (catalog: PanoramaMeta) => Promise<boolean>;
   exportProcessesCsv: () => void;
   exportActionsCsv: (items?: Action[]) => void;
@@ -326,6 +344,9 @@ export function PanoramaProvider({
     queryKey: QUERY_KEY,
     queryFn: fetchSettledPanorama,
     staleTime: 0,
+    // Telas escondidas (<Activity>, cacheComponents) desinscrevem a consulta; sem
+    // isso o cache era descartado em 5 min e a tela voltava sem dados.
+    gcTime: Infinity,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     refetchInterval: FALLBACK_REFETCH_MS,
@@ -389,10 +410,13 @@ export function PanoramaProvider({
     ? metaState.dimensions
     : DEFAULT_CATALOG.dimensions;
 
-  /** Envia o documento, informando a versão (`base`) em que a alteração se baseou. */
+  /**
+   * Envia só o que mudou (PATCH), informando a versão (`base`) em que a
+   * alteração se baseou. Nunca envia o documento inteiro.
+   */
   const persist = useCallback(
     (
-      next: PanoramaData,
+      patch: PanoramaPatch,
       base: string | undefined,
       onSaved?: SaveCallback,
     ) => {
@@ -402,9 +426,9 @@ export function PanoramaProvider({
       const save = async () => {
         const baseUpdatedAt = latestOwnVersion(base);
         const response = await apiSave("/api/panorama", {
-          method: "PUT",
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...next, baseUpdatedAt }),
+          body: JSON.stringify({ ...patch, baseUpdatedAt }),
         });
         if (!response.ok) {
           const body = (await response.json().catch(() => null)) as {
@@ -414,7 +438,7 @@ export function PanoramaProvider({
           } | null;
           // Versão antiga: mostra o estado atual, que vem na própria recusa.
           if (body?.state && saves.pending === 1) {
-            queryClient.setQueryData<ServerState>(QUERY_KEY, body.state);
+            queryClient.setQueryData<ServerState>(QUERY_KEY, normalizeServerState(body.state));
           }
           throw new SaveError(
             body?.error || SAVE_ERROR_FALLBACK,
@@ -422,16 +446,27 @@ export function PanoramaProvider({
             body?.code ?? (body?.state ? "stale" : undefined),
           );
         }
-        const { savedVersion, ...saved } = (await response.json()) as ServerState & {
+        const raw = (await response.json()) as ServerState & {
           savedVersion: string;
+          resent?: boolean;
         };
-        if (baseUpdatedAt && baseUpdatedAt !== savedVersion) {
+        const { savedVersion, resent: _resent, ...saved } = normalizeServerState(raw);
+        void _resent;
+        // Reenvio confirmado: o servidor pode estar em versão de outra pessoa que
+        // esta tela ainda não viu. Não vira base dos próximos envios (eles
+        // recebem 409 e a tela recarrega, em vez de sobrescrever a alteração).
+        const resent = raw.resent === true;
+        if (!resent && baseUpdatedAt && baseUpdatedAt !== savedVersion) {
           saves.successors.set(baseUpdatedAt, savedVersion);
         }
         queryClient.setQueryData<ServerState>(QUERY_KEY, (current) =>
           // Há alterações mais novas na fila: mantém o que está na tela.
           saves.pending > 1 && current
-            ? { ...saved, data: current.data, updatedAt: savedVersion }
+            ? {
+                ...saved,
+                data: current.data,
+                updatedAt: resent ? current.updatedAt : savedVersion,
+              }
             : saved,
         );
       };
@@ -469,15 +504,37 @@ export function PanoramaProvider({
     ) => {
       // Dados e versão saem juntos do cache (o render pode estar um passo atrás).
       const current = queryClient.getQueryData<ServerState>(QUERY_KEY);
-      const next = { ...updater(current?.data ?? EMPTY_DATA), updatedAt: nowIso() };
+      // Dados ainda não carregados: nunca grava a partir de um documento vazio
+      // (incidente de 06/12/2026, que apagou o Panorama inteiro).
+      if (!current?.data || !current.updatedAt) {
+        const message = "Os dados ainda estão carregando. Aguarde um instante e tente de novo.";
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+        if (onSaved?.(false, message) !== true) {
+          toast({ title: "Alteração não salva", description: message, type: "error" });
+        }
+        return;
+      }
+      const updated = updater(current.data);
+      // Nada mudou: não grava.
+      if (updated === current.data) {
+        onSaved?.(true);
+        return;
+      }
+      const patch = buildPanoramaPatch(current.data, updated);
+      // Nada mudou de fato (ex.: lista recriada com os mesmos itens): não grava.
+      if (isEmptyPatch(patch)) {
+        onSaved?.(true);
+        return;
+      }
+      const next = { ...updated, updatedAt: nowIso() };
       queryClient.setQueryData<ServerState>(QUERY_KEY, {
         ...current,
         data: next,
-        updatedAt: current?.updatedAt ?? null,
+        updatedAt: current.updatedAt,
       });
-      persist(next, current?.updatedAt ?? undefined, onSaved);
+      persist(patch, current.updatedAt, onSaved);
     },
-    [queryClient, persist],
+    [queryClient, persist, toast],
   );
 
   const addArea = useCallback(
@@ -701,6 +758,24 @@ export function PanoramaProvider({
     [mutate],
   );
 
+  const updateActions = useCallback(
+    (entries: { id: string; input: ActionInput }[], onSaved?: SaveCallback) => {
+      if (entries.length === 0) return;
+      const inputs = new Map(entries.map(({ id, input }) => [id, cleanActionInput(input)]));
+      mutate(
+        (previous) => ({
+          ...previous,
+          actions: previous.actions.map((action) => {
+            const input = inputs.get(action.id);
+            return input ? { ...action, ...input } : action;
+          }),
+        }),
+        onSaved,
+      );
+    },
+    [mutate],
+  );
+
   const restoreAction = useCallback(
     (snapshot: Action, onSaved?: SaveCallback) => {
       const restored: Action = {
@@ -825,10 +900,6 @@ export function PanoramaProvider({
     [data.actions, hiddenActionIds],
   );
 
-  const resetAll = useCallback(() => {
-    mutate(() => EMPTY_DATA);
-  }, [mutate]);
-
   const saveCatalog = useCallback(
     async (catalog: PanoramaMeta) => {
       try {
@@ -904,7 +975,7 @@ export function PanoramaProvider({
         processById.get(action.processId) ?? "—",
         action.problem,
         action.action,
-        action.responsible,
+        formatResponsibles(action.responsibles),
         action.priority,
         // Status exibido: "atrasada" vem do prazo vencido.
         effectiveActionStatus(action),
@@ -960,12 +1031,12 @@ export function PanoramaProvider({
       toggleDimension,
       addAction,
       updateAction,
+      updateActions,
       restoreAction,
       removeAction,
       removeActions,
       scheduleRemoveActions,
       flushPendingDeletes,
-      resetAll,
       saveCatalog,
       exportProcessesCsv,
       exportActionsCsv,
@@ -991,13 +1062,13 @@ export function PanoramaProvider({
       removeArea,
       removeProcess,
       reorderAreas,
-      resetAll,
       saveCatalog,
       scheduleRemoveActions,
       setProcessStatus,
       statuses,
       toggleDimension,
       updateAction,
+      updateActions,
       restoreAction,
       updateArea,
       updateProcess,

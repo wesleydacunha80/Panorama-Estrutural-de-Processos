@@ -7,7 +7,7 @@ function steps(...done: boolean[]): ActionStep[] {
   return done.map((value, index) => ({
     id: `s${index}`,
     title: `Etapa ${index}`,
-    responsible: "",
+    responsibles: [],
     dueDate: `2026-12-1${index}`,
     done: value,
     notes: "",
@@ -59,7 +59,7 @@ describe("prazos das etapas", () => {
 
 describe("stepsOverview", () => {
   const action = (id: string, list: ActionStep[], status: ActionStatus = "em-andamento"): Action => ({
-    id, processId: "p", areaId: "a", problem: "", action: "", responsible: "", priority: "alta",
+    id, processId: "p", areaId: "a", problem: "", action: "", responsibles: [], priority: "alta",
     status, startDate: "", dueDate: "", progress: 0, notes: "", createdAt: "x", steps: list,
   });
 
@@ -123,7 +123,7 @@ describe("schema", () => {
       updatedAt: "x",
       actions: [
         {
-          id: "A-001", processId: "p", areaId: "a", problem: "", action: "", responsible: "",
+          id: "A-001", processId: "p", areaId: "a", problem: "", action: "", responsibles: [],
           priority: "alta", status: "pendente", startDate: "", dueDate: "", progress: 0,
           notes: "", createdAt: "x", steps: list,
         },

@@ -102,7 +102,7 @@ export const ACTION_FIELD_LABELS: Record<string, string> = {
   processId: "Processo",
   problem: "Problema / oportunidade",
   action: "Ação proposta",
-  responsible: "Responsável",
+  responsibles: "Responsáveis",
   priority: "Prioridade",
   status: "Status",
   startDate: "Início",

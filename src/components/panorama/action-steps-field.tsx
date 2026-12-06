@@ -25,6 +25,11 @@ import {
   todayISO,
 } from "@/lib/panorama/format";
 import { DUE_SOON_DAYS } from "@/lib/panorama/steps";
+import { formatResponsibles } from "@/lib/panorama/responsibles";
+import {
+  ResponsiblesField,
+  type ResponsibleSuggestion,
+} from "@/components/panorama/responsibles-field";
 import { uid } from "@/lib/panorama/store";
 import type { ActionStep } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
@@ -55,7 +60,7 @@ function newStep(dueDate: string): ActionStep {
   return {
     id: uid("step"),
     title: "",
-    responsible: "",
+    responsibles: [],
     dueDate,
     done: false,
     notes: "",
@@ -95,16 +100,16 @@ function DeadlineBadge({
 /** Etapa em modo leitura: valores estáticos, legíveis e fora dos controles. */
 function StaticStep({
   step,
-  actionResponsible,
+  actionResponsibles,
   today,
 }: {
   step: ActionStep;
-  actionResponsible: string;
+  actionResponsibles: readonly string[];
   today: string;
 }) {
   const deadline = deadlineTone(step, today);
-  const responsible = step.responsible.trim();
-  const fallback = actionResponsible.trim();
+  const responsible = formatResponsibles(step.responsibles);
+  const fallback = formatResponsibles(actionResponsibles);
 
   return (
     <li className="grid gap-1.5 bg-card px-3 py-3">
@@ -148,7 +153,7 @@ function StaticStep({
               (fallback ? (
                 <>
                   {fallback}{" "}
-                  <span className="text-muted-foreground">(o da ação)</span>
+                  <span className="text-muted-foreground">(da ação)</span>
                 </>
               ) : (
                 <span className="text-muted-foreground">Não informado</span>
@@ -198,7 +203,8 @@ export function ActionStepsField({
   readOnly,
   minDate,
   maxDate,
-  actionResponsible,
+  actionResponsibles,
+  responsibleSuggestions,
   errors,
 }: {
   steps: ActionStep[];
@@ -210,7 +216,9 @@ export function ActionStepsField({
   minDate: string;
   /** Prazo da ação ("" = ainda sem prazo, sem limite superior). */
   maxDate: string;
-  actionResponsible: string;
+  actionResponsibles: readonly string[];
+  /** Sugestões do campo de responsáveis (as mesmas da ação). */
+  responsibleSuggestions: readonly ResponsibleSuggestion[];
   /** Mensagem de erro por ID de etapa. */
   errors: Record<string, string>;
 }) {
@@ -424,32 +432,20 @@ export function ActionStepsField({
         {/* Linha 2: responsável · prazo. Rótulo acima do campo: cabe em
             qualquer largura e as duas colunas só aparecem quando há espaço. */}
         <div className="grid min-w-0 gap-x-3 gap-y-2 pl-7 @md/steps:grid-cols-2">
-          <label className="grid min-w-0 gap-1">
+          <div className="grid min-w-0 gap-1">
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <UserRound aria-hidden="true" className="size-3.5" />
-              Responsável
+              Responsáveis
             </span>
-            {/* Cresce com o nome: nome longo aparece inteiro, em mais linhas,
-                em vez de ser cortado. Enter não quebra linha. */}
-            <Textarea
-              rows={1}
-              value={step.responsible}
-              maxLength={200}
-              ref={autosize}
-              onChange={(event) => {
-                autosize(event.currentTarget);
-                update(step.id, {
-                  responsible: event.target.value.replace(/\s*\n\s*/g, " "),
-                });
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") event.preventDefault();
-              }}
-              placeholder={actionResponsible.trim() || "O da ação"}
-              aria-label={`Responsável da ${label} (vazio = o da ação)`}
-              className="min-h-8 min-w-0 resize-none py-1 leading-snug [overflow-wrap:anywhere] max-sm:min-h-11 max-sm:py-2.5"
+            {/* Vazio = os da ação (mostrados no placeholder). */}
+            <ResponsiblesField
+              value={step.responsibles}
+              onChange={(next) => update(step.id, { responsibles: next })}
+              suggestions={responsibleSuggestions}
+              placeholder={formatResponsibles(actionResponsibles) || "Os da ação"}
+              ariaLabel={`Responsáveis da ${label} (vazio = os da ação)`}
             />
-          </label>
+          </div>
           <div className="grid min-w-0 gap-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
@@ -559,7 +555,7 @@ export function ActionStepsField({
         <StaticStep
           key={step.id}
           step={step}
-          actionResponsible={actionResponsible}
+          actionResponsibles={actionResponsibles}
           today={today}
         />
       ) : (

@@ -25,8 +25,14 @@ export function usePanoramaLoadState(): {
   retry: () => void;
 } {
   const queryClient = useQueryClient();
+  // Só eventos da consulta do Panorama: outra consulta criada durante o render
+  // (ex.: a lista de responsáveis no ActionDialog) não pode disparar um update
+  // desta página no meio do render de outro componente.
   const subscribe = useCallback(
-    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
+    (onChange: () => void) =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.query.queryKey[0] === PANORAMA_QUERY_KEY[0]) onChange();
+      }),
     [queryClient],
   );
   const getSnapshot = useCallback((): PanoramaLoadState => {

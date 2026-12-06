@@ -17,8 +17,8 @@
 //   formato .sql:    psql "$DATABASE_URL" -f arquivo.sql
 import "dotenv/config";
 import { spawn, spawnSync } from "node:child_process";
-import { createWriteStream, mkdirSync, statSync, unlinkSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { createWriteStream, existsSync, mkdirSync, statSync, unlinkSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 const CONTAINER = "panorama-postgres";
 
@@ -79,10 +79,26 @@ function containerRunning(name) {
   return result.status === 0 && result.stdout.trim() === "true";
 }
 
+/**
+ * pg_dump local: `PG_BIN`, a cópia portátil em %LOCALAPPDATA%\pgsql-tools\bin
+ * (binários oficiais do PostgreSQL, sem instalação) ou o do PATH.
+ */
+function localPgDump() {
+  const exe = process.platform === "win32" ? "pg_dump.exe" : "pg_dump";
+  const dirs = [
+    process.env.PG_BIN,
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "pgsql-tools", "bin"),
+  ].filter(Boolean);
+  const found = dirs.map((dir) => join(dir, exe)).find((file) => existsSync(file));
+  if (found) return found;
+  return commandExists("pg_dump") ? "pg_dump" : null;
+}
+
 /** Monta o comando: pg_dump local ou via Docker. */
 function resolveRunner() {
-  if (!hasFlag("--docker") && commandExists("pg_dump")) {
-    return { label: "pg_dump local", command: "pg_dump", args: dumpArgs, env: pgEnv };
+  const pgDump = hasFlag("--docker") ? null : localPgDump();
+  if (pgDump) {
+    return { label: `pg_dump local (${pgDump})`, command: pgDump, args: dumpArgs, env: pgEnv };
   }
   if (!commandExists("docker")) {
     console.error("Não achei o pg_dump nem o Docker. Instale o cliente do PostgreSQL ou o Docker.");

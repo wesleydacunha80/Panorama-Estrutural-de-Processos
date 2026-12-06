@@ -43,6 +43,7 @@ import {
   type Process,
 } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
+import { formatResponsibles } from "@/lib/panorama/responsibles";
 
 /**
  * Ordem das colunas: o fluxo natural de uma ação, com atrasadas antes do fim.
@@ -720,7 +721,7 @@ function ActionKanbanCard({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="flex min-w-0 max-w-full items-center gap-1">
           <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{action.responsible}</span>
+          <span className="truncate">{formatResponsibles(action.responsibles)}</span>
         </span>
         {days !== null ? (
           <span

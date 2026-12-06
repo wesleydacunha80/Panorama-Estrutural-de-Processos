@@ -2,6 +2,7 @@ import { saveXlsx } from "@/lib/save-file";
 import { todayISO } from "./format";
 import { headcountTotals, type HeadcountRow, type WorkShift } from "./headcount";
 import { effectiveActionStatus } from "./action-status";
+import { formatResponsibles, stepResponsibles } from "./responsibles";
 import { isStepLate } from "./steps";
 import type { Action } from "./types";
 
@@ -72,7 +73,7 @@ export async function exportActionsXlsx(
       processById.get(action.processId)?.name ?? "—",
       action.problem,
       action.action,
-      action.responsible,
+      formatResponsibles(action.responsibles),
       action.priority,
       // Status exibido: "atrasada" vem do prazo vencido.
       effectiveActionStatus(action),
@@ -90,7 +91,7 @@ export async function exportActionsXlsx(
       action.steps.map((step) => [
         action.id,
         step.title,
-        step.responsible || action.responsible,
+        formatResponsibles(stepResponsibles(step, action)),
         new Date(`${step.dueDate}T00:00:00`),
         step.done ? "Concluída" : isStepLate(step, today) ? "Atrasada" : "Em aberto",
         step.notes,

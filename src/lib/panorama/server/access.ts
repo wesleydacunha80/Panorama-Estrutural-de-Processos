@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { panoramaPermissions } from "@/lib/permissions";
+import { impersonatorIsValid } from "@/lib/impersonator";
 import type { PanoramaAccess } from "@/lib/panorama/access-rules";
 
 export {
@@ -37,6 +38,8 @@ export async function getPanoramaAccess(): Promise<PanoramaAccess | null> {
     },
   });
   if (!user || user.banned) return null;
+  // Sessão impersonada cujo admin foi desativado, rebaixado ou excluído.
+  if (!(await impersonatorIsValid(session.session.impersonatedBy))) return null;
 
   return {
     ...panoramaPermissions(user.role),

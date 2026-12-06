@@ -26,42 +26,42 @@ const APP_LINKS = [
   {
     key: "panorama",
     href: "/user/panorama",
-    label: "1. Panorama",
+    label: "Panorama",
     shortLabel: "Panorama",
     icon: Network,
   },
   {
     key: "dashboard",
     href: "/user/dashboard",
-    label: "2. Dashboard",
+    label: "Dashboard",
     shortLabel: "Dashboard",
     icon: LayoutDashboard,
   },
   {
     key: "plano",
     href: "/user/plano-de-acao",
-    label: "3. Plano de Ação",
+    label: "Plano de Ação",
     shortLabel: "Plano",
     icon: ListChecks,
   },
   {
     key: "areas",
     href: "/user/areas",
-    label: "4. Áreas",
+    label: "Áreas",
     shortLabel: "Áreas",
     icon: Shapes,
   },
   {
     key: "demograma",
     href: "/user/demograma",
-    label: "5. Pessoas",
+    label: "Pessoas",
     shortLabel: "Pessoas",
     icon: UsersRound,
   },
   {
     key: "minhas",
     href: "/user/minhas-tarefas",
-    label: "6. Minhas tarefas",
+    label: "Minhas tarefas",
     shortLabel: "Tarefas",
     icon: ListTodo,
   },
@@ -123,7 +123,12 @@ export function AppHeader({
       : APP_LINKS.filter(
           // A tela de usuários do manager fica no menu da conta (UserMenu).
           (link) => link.key !== "areas" || canManageAreas,
-        );
+        ).map((link, index) => ({
+          // Numera depois de filtrar: sem Áreas (ex.: supervisor), a
+          // sequência continua 1, 2, 3… sem pular número.
+          ...link,
+          label: `${index + 1}. ${link.label}`,
+        }));
   const containerClassName =
     variant === "admin" ? "max-w-6xl" : "max-w-[1500px]";
 

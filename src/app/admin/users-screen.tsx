@@ -7,13 +7,16 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  Ellipsis,
   Eye,
+  KeyRound,
   RefreshCw,
   Search,
   UserCheck,
   UserPlus,
   Users,
   UserX,
+  VenetianMask,
   X,
 } from "lucide-react";
 import { cn } from "cn";
@@ -25,6 +28,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -63,6 +73,7 @@ import { useRealtime } from "@/hooks/use-realtime";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
 import { ToggleUserActiveDialog } from "./toggle-user-active-dialog";
+import { ImpersonateUserDialog } from "./impersonate-user-dialog";
 import { CreateUserForm } from "./novo-usuario/create-user-form";
 import { ROLE_STYLE } from "./role-style";
 import { usePanoramaStructure, type UserScope } from "./user-role-fields";
@@ -242,6 +253,144 @@ function AccessSummary({ access }: { access: UserAccess }) {
   );
 }
 
+type RowDialog = "password" | "toggle" | "impersonate";
+
+/**
+ * Ações secundárias da linha num menu "...": Editar fica visível como ação
+ * primária. Os dialogs são controlados aqui; o item só pede a abertura e o
+ * foco volta ao gatilho do menu quando o dialog fecha.
+ */
+function UserRowMenu({
+  user,
+  isSelf,
+  canPassword,
+  canToggle,
+  canImpersonate,
+  onSuccess,
+}: {
+  user: ManagedUser;
+  isSelf: boolean;
+  canPassword: boolean;
+  canToggle: boolean;
+  canImpersonate: boolean;
+  onSuccess: (message: string) => void;
+}) {
+  const [dialog, setDialog] = useState<RowDialog | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // O menu fecha ao clicar no item; sem isto ele devolveria o foco ao gatilho
+  // depois que o dialog já o capturou.
+  const openingDialogRef = useRef(false);
+
+  if (!canPassword && !canToggle && !canImpersonate) return null;
+
+  function openDialog(next: RowDialog) {
+    openingDialogRef.current = true;
+    setDialog(next);
+  }
+
+  function dialogOpenChange(kind: RowDialog) {
+    return (open: boolean) => {
+      if (open) setDialog(kind);
+      else setDialog((current) => (current === kind ? null : current));
+    };
+  }
+
+  const itemClass = "pointer-coarse:min-h-11";
+
+  return (
+    <>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) openingDialogRef.current = false;
+        }}
+      >
+        <DropdownMenuTrigger
+          ref={triggerRef}
+          aria-label={`Mais ações para ${user.name}`}
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="relative text-muted-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']"
+            />
+          }
+        >
+          <Ellipsis aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="w-auto min-w-44 *:data-[slot=dropdown-menu-item]:whitespace-nowrap"
+          finalFocus={() => !openingDialogRef.current}
+        >
+          {canPassword ? (
+            <DropdownMenuItem
+              className={itemClass}
+              onClick={() => openDialog("password")}
+            >
+              <KeyRound aria-hidden="true" />
+              Alterar senha
+            </DropdownMenuItem>
+          ) : null}
+          {canImpersonate ? (
+            <DropdownMenuItem
+              className={itemClass}
+              onClick={() => openDialog("impersonate")}
+            >
+              <VenetianMask aria-hidden="true" />
+              Entrar como
+            </DropdownMenuItem>
+          ) : null}
+          {canToggle ? (
+            <>
+              {canPassword || canImpersonate ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuItem
+                className={itemClass}
+                variant={user.banned ? "default" : "destructive"}
+                onClick={() => openDialog("toggle")}
+              >
+                {user.banned ? (
+                  <UserCheck aria-hidden="true" />
+                ) : (
+                  <UserX aria-hidden="true" />
+                )}
+                {user.banned ? "Ativar conta" : "Desativar conta"}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {canPassword ? (
+        <ChangePasswordDialog
+          user={user}
+          isSelf={isSelf}
+          open={dialog === "password"}
+          onOpenChange={dialogOpenChange("password")}
+          finalFocus={triggerRef}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+      {canToggle ? (
+        <ToggleUserActiveDialog
+          user={user}
+          open={dialog === "toggle"}
+          onOpenChange={dialogOpenChange("toggle")}
+          finalFocus={triggerRef}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+      {canImpersonate ? (
+        <ImpersonateUserDialog
+          user={user}
+          open={dialog === "impersonate"}
+          onOpenChange={dialogOpenChange("impersonate")}
+          finalFocus={triggerRef}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function UserRow({
   user,
   isSelf,
@@ -304,22 +453,25 @@ function UserRow({
       </TableCell>
       {canManage ? (
         <TableCell className="text-right">
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-1">
             <EditUserDialog
               user={user}
               roles={editableRoles(viewerRole, targetRole, isSelf)}
               onSuccess={setSuccess}
             />
-            {canSetPassword(viewerRole, targetRole, isSelf) ? (
-              <ChangePasswordDialog
-                user={user}
-                isSelf={isSelf}
-                onSuccess={setSuccess}
-              />
-            ) : null}
-            {canToggleActive(viewerRole, targetRole, isSelf) ? (
-              <ToggleUserActiveDialog user={user} onSuccess={setSuccess} />
-            ) : null}
+            <UserRowMenu
+              user={user}
+              isSelf={isSelf}
+              canPassword={canSetPassword(viewerRole, targetRole, isSelf)}
+              canToggle={canToggleActive(viewerRole, targetRole, isSelf)}
+              canImpersonate={
+                viewerRole === "admin" &&
+                !isSelf &&
+                targetRole !== "admin" &&
+                !user.banned
+              }
+              onSuccess={setSuccess}
+            />
           </div>
         </TableCell>
       ) : null}

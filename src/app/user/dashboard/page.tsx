@@ -35,6 +35,7 @@ import {
   todayISO,
 } from "@/lib/panorama/format";
 import { countByEffectiveStatus } from "@/lib/panorama/action-status";
+import { formatResponsibles, stepResponsibles } from "@/lib/panorama/responsibles";
 import type { Action } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
@@ -218,7 +219,7 @@ export default function DashboardPage() {
         key: action.id,
         action,
         title: action.action || action.problem,
-        responsible: action.responsible,
+        responsible: formatResponsibles(action.responsibles),
         dueDate: action.dueDate,
       },
       ...action.steps
@@ -227,7 +228,7 @@ export default function DashboardPage() {
           key: `${action.id}:${step.id}`,
           action,
           title: `Etapa: ${step.title}`,
-          responsible: step.responsible || action.responsible,
+          responsible: formatResponsibles(stepResponsibles(step, action)),
           dueDate: step.dueDate,
         })),
     ])

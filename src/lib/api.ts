@@ -35,6 +35,71 @@ export function setAuthToken(token: string) {
 export function clearAuthToken() {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+/**
+ * Desktop: token da sessão do admin guardado durante a impersonação. Na web o
+ * Better Auth guarda essa sessão no cookie assinado `admin_session`, que não
+ * existe no modo bearer.
+ */
+const ADMIN_TOKEN_KEY = "panorama.admin-auth-token";
+
+/** Mesma duração da sessão impersonada (`impersonationSessionDuration`). */
+const ADMIN_TOKEN_TTL_MS = 60 * 60 * 1000;
+
+export function stashAdminToken() {
+  const token = getAuthToken();
+  if (!token) return;
+  const stash = { token, expiresAt: Date.now() + ADMIN_TOKEN_TTL_MS };
+  window.localStorage.setItem(ADMIN_TOKEN_KEY, JSON.stringify(stash));
+}
+
+/** Lê e apaga o token do admin guardado (nulo se não houver ou se venceu). */
+function takeAdminToken(): string | null {
+  if (!USE_BEARER_AUTH || typeof window === "undefined") return null;
+  const raw = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+  if (!raw) return null;
+  window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+  try {
+    const stash = JSON.parse(raw) as { token?: unknown; expiresAt?: unknown };
+    if (typeof stash.token !== "string") return null;
+    if (typeof stash.expiresAt !== "number" || stash.expiresAt < Date.now()) {
+      revokeToken(stash.token);
+      return null;
+    }
+    return stash.token;
+  } catch {
+    return null;
+  }
+}
+
+/** Encerra no servidor a sessão de um token (melhor esforço). */
+function revokeToken(token: string) {
+  void fetch(apiUrl("/api/auth/sign-out"), {
+    method: "POST",
+    credentials: "omit",
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => null);
+}
+
+/** Volta para o token do admin guardado; `false` se não houver ou se venceu. */
+export function restoreAdminToken(): boolean {
+  const token = takeAdminToken();
+  if (!token) return false;
+  window.localStorage.setItem(TOKEN_KEY, token);
+  return true;
+}
+
+/**
+ * Sessão carregou sem impersonação, mas sobrou um token de admin guardado
+ * (impersonação expirou, app fechado): descarta e encerra aquela sessão.
+ */
+export function discardAdminToken() {
+  if (!USE_BEARER_AUTH || typeof window === "undefined") return;
+  if (!window.localStorage.getItem(ADMIN_TOKEN_KEY)) return;
+  const token = takeAdminToken();
+  if (token) revokeToken(token);
 }
 
 /** `/api/...` → URL absoluta da API no desktop; inalterado na web. */

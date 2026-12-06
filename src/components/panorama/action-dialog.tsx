@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, ChevronDown, History, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -29,15 +30,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Combobox,
-  ComboboxAnchor,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxTrigger,
-} from "@/components/ui/combobox";
 import { useToast } from "@/components/ui/toast";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
@@ -52,8 +44,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionStepsField } from "@/components/panorama/action-steps-field";
+import { ResponsiblesField } from "@/components/panorama/responsibles-field";
+import { formatResponsibles } from "@/lib/panorama/responsibles";
 import { ActionHistory } from "@/components/panorama/history/action-history";
 import { cn } from "@/lib/utils";
+import { apiFetch } from "@/lib/api";
 import { statusInfo } from "@/lib/panorama/lookup";
 import { UNDO_DELETE_MS, usePanorama } from "@/lib/panorama/store";
 import {
@@ -99,7 +94,7 @@ type FormValues = {
   processId: string;
   problem: string;
   actionText: string;
-  responsible: string;
+  responsibles: string[];
   priority: ActionPriority;
   status: ActionStatus;
   startDate: string;
@@ -154,7 +149,7 @@ function initialValues({
     processId,
     problem: action?.problem ?? "",
     actionText: action?.action ?? "",
-    responsible: action?.responsible ?? "",
+    responsibles: action?.responsibles ?? [],
     priority: action?.priority ?? DEFAULT_PRIORITY,
     // "Atrasada" vem do prazo: o diálogo edita só o status salvo (legado vira "em andamento").
     status: action ? storedActionStatus(action.status) : "pendente",
@@ -173,7 +168,7 @@ function sameValues(a: FormValues, b: FormValues) {
     a.processId === b.processId &&
     a.problem === b.problem &&
     a.actionText === b.actionText &&
-    a.responsible === b.responsible &&
+    a.responsibles.join("\n") === b.responsibles.join("\n") &&
     a.priority === b.priority &&
     a.status === b.status &&
     a.startDate === b.startDate &&
@@ -195,8 +190,8 @@ function validate(
   if (!values.problem.trim())
     errors.problem = "Descreva o problema ou oportunidade.";
   if (!values.actionText.trim()) errors.actionText = "Descreva a ação proposta.";
-  if (!values.responsible.trim())
-    errors.responsible = "Informe o responsável pela ação.";
+  if (!values.responsibles.length)
+    errors.responsibles = "Informe ao menos um responsável pela ação.";
   if (requireDueDate && !values.dueDate) errors.dueDate = "Informe o prazo.";
   if (values.startDate && values.dueDate && values.dueDate < values.startDate) {
     errors.dueDate = DATE_ORDER_ERROR;
@@ -211,7 +206,7 @@ const REQUIRED_FOCUS_ORDER: [FieldKey, string][] = [
   ["processId", "action-process"],
   ["problem", "action-problem"],
   ["actionText", "action-plan"],
-  ["responsible", "action-responsible"],
+  ["responsibles", "action-responsible"],
   ["dueDate", "action-due"],
 ];
 
@@ -397,20 +392,6 @@ export function ActionDialog({
   const { toast } = useToast();
   const isApple = useSyncExternalStore(subscribeNothing, isApplePlatform, () => false);
 
-  // Responsáveis já usados nas ações: únicos (sem diferenciar maiúsculas) e em ordem.
-  const responsibleOptions = useMemo(() => {
-    const byKey = new Map<string, string>();
-    for (const item of allActions) {
-      const name = item.responsible.trim();
-      if (!name) continue;
-      const key = name.toLocaleLowerCase("pt-BR");
-      if (!byKey.has(key)) byKey.set(key, name);
-    }
-    return [...byKey.values()].sort((a, b) =>
-      a.localeCompare(b, "pt-BR", { sensitivity: "base" }),
-    );
-  }, [allActions]);
-
   const [values, setValues] = useState<FormValues>(() =>
     initialValues({ action, areas, processes, defaultAreaId, defaultProcessId }),
   );
@@ -470,7 +451,7 @@ export function ActionDialog({
     processId,
     problem,
     actionText,
-    responsible,
+    responsibles,
     priority,
     status,
     startDate,
@@ -479,6 +460,44 @@ export function ActionDialog({
     notes,
     steps,
   } = values;
+
+  // Todos os usuários ativos (sugestão; o nome continua livre). A área só vale
+  // para o servidor conferir a permissão de edição.
+  const areaUsers = useQuery({
+    queryKey: ["panorama-responsaveis", areaId],
+    queryFn: async () => {
+      const response = await apiFetch(
+        `/api/panorama/responsaveis?area=${encodeURIComponent(areaId)}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) return [];
+      const payload = (await response.json()) as { names: string[] };
+      return payload.names;
+    },
+    enabled: open && canSave && Boolean(areaId),
+    staleTime: 5 * 60_000,
+  });
+
+  // Usuários do sistema primeiro; depois os demais nomes já usados nas ações.
+  // Únicos sem diferenciar maiúsculas, cada grupo em ordem alfabética.
+  const responsibleOptions = useMemo(() => {
+    const byKey = new Map<string, { name: string; registered: boolean }>();
+    const add = (raw: string, registered: boolean) => {
+      const name = raw.trim();
+      const key = name.toLocaleLowerCase("pt-BR");
+      if (name && !byKey.has(key)) byKey.set(key, { name, registered });
+    };
+    for (const name of areaUsers.data ?? []) add(name, true);
+    for (const item of allActions) {
+      for (const name of item.responsibles) add(name, false);
+      for (const step of item.steps) for (const name of step.responsibles) add(name, false);
+    }
+    return [...byKey.values()].sort(
+      (a, b) =>
+        Number(b.registered) - Number(a.registered) ||
+        a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }),
+    );
+  }, [allActions, areaUsers.data]);
 
   const areaProcesses = processes.filter((process) => process.areaId === areaId);
   const currentProcess = allProcesses.find((item) => item.id === processId);
@@ -640,7 +659,7 @@ export function ActionDialog({
       processId,
       problem: problem.trim(),
       action: actionText.trim(),
-      responsible: responsible.trim(),
+      responsibles,
       priority,
       status,
       startDate,
@@ -1048,55 +1067,21 @@ export function ActionDialog({
         <div className="grid grid-cols-2 gap-4 *:min-w-0">
           <div className="col-span-2 grid gap-1.5 sm:col-span-1">
             <Label htmlFor="action-responsible">
-              Responsável <RequiredMark />
+              Responsáveis <RequiredMark />
             </Label>
-            <Combobox
-              value=""
-              onValueChange={(nextValue) => {
-                if (nextValue) update({ responsible: nextValue });
-              }}
-              inputValue={responsible}
-              onInputValueChange={(nextValue) => update({ responsible: nextValue })}
-              preserveInputOnBlur
-            >
-              <ComboboxAnchor
-                className={cn(
-                  "pr-1 max-sm:h-11",
-                  errors.responsible &&
-                    "border-destructive ring-3 ring-destructive/20 data-focused:ring-3 data-focused:ring-destructive/20",
-                )}
-              >
-                <ComboboxInput
-                  id="action-responsible"
-                  placeholder="Nome do responsável"
-                  autoComplete="off"
-                  className="h-full"
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.responsible)}
-                  aria-describedby={describedBy(
-                    errors.responsible && errorId("action-responsible"),
-                  )}
-                  onBlur={() => revalidate(["responsible"])}
-                />
-                <ComboboxTrigger
-                  aria-label="Ver responsáveis já usados"
-                  className="size-7 max-sm:size-10"
-                />
-              </ComboboxAnchor>
-              <ComboboxContent className="max-h-64 overflow-y-auto">
-                <ComboboxEmpty className="px-2 py-3 text-left text-xs text-muted-foreground">
-                  {responsibleOptions.length
-                    ? "Nenhum nome parecido. O nome digitado será usado."
-                    : "Ainda não há responsáveis cadastrados. O nome digitado será usado."}
-                </ComboboxEmpty>
-                {responsibleOptions.map((name) => (
-                  <ComboboxItem key={name} value={name}>
-                    {name}
-                  </ComboboxItem>
-                ))}
-              </ComboboxContent>
-            </Combobox>
-            <FieldError id="action-responsible">{errors.responsible}</FieldError>
+            <ResponsiblesField
+              id="action-responsible"
+              value={responsibles}
+              onChange={(next) => update({ responsibles: next })}
+              onBlur={() => revalidate(["responsibles"])}
+              suggestions={responsibleOptions}
+              placeholder="Nome do responsável"
+              invalid={Boolean(errors.responsibles)}
+              describedBy={describedBy(
+                errors.responsibles && errorId("action-responsible"),
+              )}
+            />
+            <FieldError id="action-responsible">{errors.responsibles}</FieldError>
           </div>
 
           <div className="col-span-2 grid gap-1.5 sm:col-span-1">
@@ -1210,7 +1195,8 @@ export function ActionDialog({
           readOnly={false}
           minDate={startDate}
           maxDate={dueDate}
-          actionResponsible={responsible}
+          actionResponsibles={responsibles}
+          responsibleSuggestions={responsibleOptions}
           errors={stepErrors}
         />
       </FormSection>
@@ -1266,7 +1252,7 @@ export function ActionDialog({
 
       <FormSection id="action-section-who" title="Quem e quando">
         <dl className="grid grid-cols-2 gap-4 *:min-w-0 sm:grid-cols-4">
-          <ReadField label="Responsável">{responsible || <Empty />}</ReadField>
+          <ReadField label={responsibles.length > 1 ? "Responsáveis" : "Responsável"}>{formatResponsibles(responsibles) || <Empty />}</ReadField>
           <ReadField label="Prioridade">
             <Chip className={PRIORITY_META[priority].className}>
               {PRIORITY_META[priority].label}
@@ -1305,7 +1291,8 @@ export function ActionDialog({
           readOnly
           minDate={startDate}
           maxDate={dueDate}
-          actionResponsible={responsible}
+          actionResponsibles={responsibles}
+          responsibleSuggestions={responsibleOptions}
           errors={stepErrors}
         />
       </FormSection>

@@ -33,8 +33,8 @@ export type Process = {
 export type ActionStep = {
   id: string;
   title: string;
-  /** Vazio = o responsável da ação. */
-  responsible: string;
+  /** Lista vazia = os responsáveis da ação. */
+  responsibles: string[];
   dueDate: string;
   done: boolean;
   notes: string;
@@ -46,7 +46,7 @@ export type Action = {
   areaId: string;
   problem: string;
   action: string;
-  responsible: string;
+  responsibles: string[];
   priority: ActionPriority;
   status: ActionStatus;
   startDate: string;
@@ -110,7 +110,7 @@ export type ActionInput = {
   areaId: string;
   problem: string;
   action: string;
-  responsible: string;
+  responsibles: string[];
   priority: ActionPriority;
   status: ActionStatus;
   startDate: string;

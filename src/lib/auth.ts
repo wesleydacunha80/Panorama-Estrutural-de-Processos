@@ -5,6 +5,7 @@ import { bearer } from "better-auth/plugins/bearer";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
 import { rateLimitStorage } from "@/lib/rate-limit-storage";
+import { impersonatorIsValid, revokeImpersonationsBy } from "@/lib/impersonator";
 import { emitRealtimeEvent } from "@/lib/realtime";
 import { DESKTOP_ORIGINS } from "@/lib/desktop-origins";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
@@ -124,6 +125,57 @@ const GUARDED_ADMIN_PATHS = new Set([
 /** Campos que quem não é admin pode alterar em `/admin/update-user`. */
 const MANAGER_EDITABLE_FIELDS = new Set(["name", "email", "role"]);
 
+type HookContext = Parameters<typeof getSessionFromCtx>[0];
+
+/**
+ * Sessão para o hook `before`, por cookie ou por token bearer (Tauri).
+ * O hook do usuário roda antes do hook do plugin `bearer()`, e a conversão
+ * token → cookie dele só vale para o endpoint: sem isto, o hook não veria a
+ * sessão de quem chega por bearer e pularia as travas. Mesma conversão do
+ * plugin: o token assinado ("token.assinatura") vira o cookie de sessão, cuja
+ * assinatura o `getSession` confere. Token sem assinatura: recusado.
+ */
+async function getHookSession(ctx: HookContext) {
+  // Mesma origem de headers que o plugin `bearer()` usa.
+  const sourceHeaders = ctx.request?.headers ?? ctx.headers;
+  const authorization =
+    ctx.request?.headers.get("authorization") || ctx.headers?.get("authorization") || "";
+  if (authorization.slice(0, 7).toLowerCase() !== "bearer ") {
+    const session = await getSessionFromCtx(ctx);
+    // Cookie de sessão presente mas sessão não lida (erro transitório ou
+    // inválida): falha fechada. Sem cookie (chamada de servidor como o seed ou
+    // userHasPermission), segue e o próprio endpoint decide.
+    const cookieName = ctx.context.authCookies.sessionToken.name;
+    if (!session && (ctx.headers?.get("cookie") ?? "").includes(`${cookieName}=`)) {
+      throw new APIError("UNAUTHORIZED", { message: "Sessão inválida." });
+    }
+    return session;
+  }
+  let token = authorization.slice(7).trim();
+  if (token.includes("%")) {
+    try {
+      token = decodeURIComponent(token);
+    } catch {
+      // Mantém como veio; a assinatura não vai conferir.
+    }
+  }
+  if (!token.includes(".")) {
+    throw new APIError("UNAUTHORIZED", { message: "Sessão inválida." });
+  }
+  const headers = new Headers(sourceHeaders);
+  const name = ctx.context.authCookies.sessionToken.name;
+  const others = (headers.get("cookie") ?? "")
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part && !part.startsWith(`${name}=`));
+  headers.set("cookie", [...others, `${name}=${encodeURIComponent(token)}`].join("; "));
+  const session = await getSessionFromCtx({ ...ctx, headers });
+  // Bearer que não confere: falha fechada. Senão o plugin ignoraria o token e
+  // o endpoint autenticaria por um cookie que o hook não chegou a checar.
+  if (!session) throw new APIError("UNAUTHORIZED", { message: "Sessão inválida." });
+  return session;
+}
+
 export const auth = betterAuth({
   appName: "Jolivan PRS",
   // Usa a URL pública do Codespace quando disponível (cookies Secure e redirects corretos).
@@ -147,9 +199,25 @@ export const auth = betterAuth({
     // (além da própria senha).
     // A lista de usuários vem de /api/admin/users (também `MANAGEABLE_ROLES`).
     before: createAuthMiddleware(async (ctx) => {
+      // Admin impersonando alguém não troca a senha dessa pessoa.
+      if (ctx.path === "/change-password") {
+        const session = await getHookSession(ctx);
+        if ((session?.session as { impersonatedBy?: unknown } | undefined)?.impersonatedBy) {
+          throw new APIError("FORBIDDEN", {
+            message: "Não é possível trocar a senha durante a impersonação.",
+          });
+        }
+        return;
+      }
       if (!ctx.path?.startsWith("/admin/")) return;
-      const session = await getSessionFromCtx(ctx);
-      if (!session) return; // o próprio endpoint responde 401
+      // Encerrar a impersonação usa a sessão do usuário impersonado (que pode ter
+      // sido desativado nesse meio-tempo); o próprio endpoint valida o cookie do admin.
+      if (ctx.path === "/admin/stop-impersonating") return;
+      const session = await getHookSession(ctx);
+      // Sem sessão por cookie, o endpoint vê a mesma ausência (ou é chamada de
+      // servidor, ex.: seed com auth.api.createUser). Bearer inválido já
+      // falhou fechado em getHookSession.
+      if (!session) return;
       // Perfil atual no banco (o cookie de sessão pode estar desatualizado).
       const current = await prisma.user.findUnique({
         where: { id: session.user.id },
@@ -158,6 +226,12 @@ export const auth = betterAuth({
       const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
       // Conta desativada: o cookie de sessão em cache ainda valeria por até 5 min.
       if (current?.banned) throw forbidden("Sua conta está desativada.");
+      // Impersonação aberta por um admin que foi desativado, rebaixado ou excluído.
+      const impersonatedBy = (session.session as { impersonatedBy?: unknown }).impersonatedBy;
+      if (!(await impersonatorIsValid(impersonatedBy))) {
+        await prisma.session.deleteMany({ where: { token: session.session.token } });
+        throw new APIError("UNAUTHORIZED", { message: "Sessão encerrada." });
+      }
       const role = toAppRole(current?.role);
       if (role === "admin" || !GUARDED_ADMIN_PATHS.has(ctx.path)) return;
       const allowed: string[] = ASSIGNABLE_ROLES[role];
@@ -226,7 +300,11 @@ export const auth = betterAuth({
         },
       },
       update: {
-        after: async (user: { id?: string }) => {
+        after: async (user: { id?: string; role?: string | null; banned?: boolean | null }) => {
+          // Admin desativado ou rebaixado: encerra as impersonações abertas por ele.
+          if (user.id && (user.banned || toAppRole(user.role) !== "admin")) {
+            await revokeImpersonationsBy(user.id);
+          }
           emitRealtimeEvent({
             topic: "users",
             type: "updated",
@@ -236,7 +314,8 @@ export const auth = betterAuth({
         },
       },
       delete: {
-        after: async () => {
+        after: async (user: { id?: string }) => {
+          if (user.id) await revokeImpersonationsBy(user.id);
           emitRealtimeEvent({
             topic: "users",
             type: "deleted",
@@ -266,6 +345,9 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 60, max: 5 },
       "/admin/create-user": { window: 60, max: 10 },
       "/admin/set-user-password": { window: 60, max: 10 },
+      // Troca da própria senha confere a senha atual: limita tentativas.
+      "/change-password": { window: 60, max: 5 },
+      "/admin/impersonate-user": { window: 60, max: 10 },
     },
   },
   advanced: {
@@ -302,6 +384,9 @@ export const auth = betterAuth({
       adminRoles: ["admin"],
       // "Banido" no Better Auth = conta desativada na tela de usuários.
       bannedUserMessage: "Sua conta está desativada. Fale com o administrador do sistema.",
+      // Impersonação: só o admin (`user: ["impersonate"]`); nunca outro admin
+      // (`impersonate-admins` não está em nenhum perfil). Sessão expira em 1 h.
+      impersonationSessionDuration: 60 * 60,
     }),
     // App desktop (Tauri): sessão por `Authorization: Bearer` em vez de cookie
     // (o token chega ao cliente no header `set-auth-token`).

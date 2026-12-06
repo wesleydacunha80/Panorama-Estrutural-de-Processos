@@ -41,6 +41,13 @@ const webConfig: NextConfig = {
   ...(redisCacheHandlers ? { cacheHandlers: redisCacheHandlers } : {}),
   partialPrefetching: true,
   turbopack,
+  experimental: {
+    // As áreas logadas só renderizam depois que o `SessionGate` lê a sessão no
+    // cliente (exigência do export estático do Tauri), então no prerender as
+    // páginas somem e a validação implícita de navegação instantânea avisa em
+    // toda rota. Valida só segmentos com `export const instant` explícito.
+    instantInsights: { validationLevel: "manual-warning" },
+  },
 };
 
 /**
