@@ -295,7 +295,11 @@ function UserRowMenu({
   // depois que o dialog já o capturou.
   const openingDialogRef = useRef(false);
 
-  if (!canPassword && !canToggle && !canImpersonate) return null;
+  // Sem ações secundárias, reserva o espaço do "..." (size-7 = Button icon-sm)
+  // para o "Editar" ficar alinhado com o das outras linhas.
+  if (!canPassword && !canToggle && !canImpersonate) {
+    return <span aria-hidden="true" className="size-7 shrink-0" />;
+  }
 
   function openDialog(next: RowDialog) {
     openingDialogRef.current = true;
@@ -523,9 +527,9 @@ function UserRowsSkeleton({ rows, canManage }: { rows: number; canManage: boolea
       </TableCell>
       {canManage ? (
         <TableCell>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-1">
             <Skeleton className="h-7 w-20" />
-            <Skeleton className="h-7 w-28" />
+            <Skeleton className="size-7" />
           </div>
         </TableCell>
       ) : null}
