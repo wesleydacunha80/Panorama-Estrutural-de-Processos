@@ -43,6 +43,11 @@ const setDown = (origins: string[], writtenAt = Date.now()) =>
     }),
   );
 
+// Requisições só para acordar reservas (HEAD em /api/health?wake=...).
+const isWake = (c: { url: string }) => new URL(c.url).searchParams.has("wake");
+const proxied = () => calls.filter((c) => !isWake(c));
+const woken = () => [...new Set(calls.filter(isWake).map((c) => new URL(c.url).origin))].sort();
+
 function stubFetch(handler: (url: string, init: RequestInit) => Promise<Response>) {
   globalThis.fetch = mock(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -123,7 +128,7 @@ describe("fetch", () => {
     });
     const res = await run(req("POST", "{}"));
     expect(res.status).toBe(503);
-    expect(calls).toHaveLength(1);
+    expect(proxied()).toHaveLength(1);
     expect(downSet()).toEqual([A]);
   });
 
@@ -134,6 +139,33 @@ describe("fetch", () => {
             init.signal?.addEventListener("abort", () => reject(new Error("timeout"))),
           )
         : Promise.resolve(new Response("segunda")),
+    );
+    expect(await (await run(req())).text()).toBe("segunda");
+  });
+
+  test("origem em COLD_START_ORIGINS espera mais antes de passar para a próxima", async () => {
+    env.COLD_START_ORIGINS = A;
+    env.COLD_START_TIMEOUT_MS = "300";
+    stubFetch((url, init) =>
+      url.startsWith(A) && !url.includes("wake=")
+        ? new Promise((resolve, reject) => {
+            const t = setTimeout(() => resolve(new Response("acordou")), 150);
+            init.signal?.addEventListener("abort", () => {
+              clearTimeout(t);
+              reject(new Error("timeout"));
+            });
+          })
+        : Promise.resolve(new Response("segunda")),
+    );
+    const res = await run(req());
+    expect(await res.text()).toBe("acordou");
+    expect(downSet()).toEqual([]);
+  });
+
+  test("origem dorminhoca suspensa (503) passa direto para a próxima", async () => {
+    env.COLD_START_ORIGINS = A;
+    stubFetch(async (url) =>
+      url.startsWith(A) ? new Response("", { status: 503 }) : new Response("segunda"),
     );
     expect(await (await run(req())).text()).toBe("segunda");
   });
@@ -168,7 +200,34 @@ describe("fetch", () => {
     });
     const res = await run(req());
     expect(res.status).toBe(503);
-    expect(calls).toHaveLength(3);
+    expect(proxied()).toHaveLength(3);
+  });
+
+  test("origem cai: acorda na hora as reservas abaixo dela, com HEAD", async () => {
+    stubFetch(async (url) =>
+      url.startsWith(A) && !url.includes("wake=")
+        ? new Response("", { status: 502 })
+        : new Response("ok"),
+    );
+    const res = await run(req());
+    expect(res.headers.get("X-Served-By")).toBe("origin-2");
+    expect(woken()).toEqual([B, C].sort());
+    expect(calls.filter(isWake).every((c) => c.init.method === "HEAD")).toBe(true);
+  });
+
+  test("reserva que não responde ao acordar não abre o circuito", async () => {
+    stubFetch(async (url) => {
+      if (url.includes("wake=")) throw new Error("dormindo");
+      return url.startsWith(A) ? new Response("", { status: 503 }) : new Response("ok");
+    });
+    await run(req());
+    expect(downSet()).toEqual([A]);
+  });
+
+  test("origem saudável não acorda ninguém", async () => {
+    stubFetch(async () => new Response("ok"));
+    await run(req());
+    expect(woken()).toEqual([]);
   });
 });
 
@@ -231,8 +290,8 @@ describe("scheduled", () => {
     setDown([A, B]);
     healthy([A]);
     await runCron();
-    expect(calls.map((c) => c.init.method)).toEqual(["HEAD", "HEAD"]);
-    expect(calls.some((c) => c.url.startsWith(C))).toBe(false);
+    expect(proxied().map((c) => c.init.method)).toEqual(["HEAD", "HEAD"]);
+    expect(proxied().some((c) => c.url.startsWith(C))).toBe(false);
     expect(downSet()).toEqual([B]);
     healthy([A, B, C]);
     calls = [];
@@ -246,6 +305,21 @@ describe("scheduled", () => {
     await runCron();
     expect(calls.filter((c) => c.url.startsWith(B))).toHaveLength(2);
     expect(downSet()).toEqual([B]);
+  });
+
+  test("durante uma queda, mantém acordadas as reservas sem mexer no circuito", async () => {
+    setDown([A]);
+    healthy([]);
+    await runCron();
+    expect(woken()).toEqual([B, C].sort());
+    expect(downSet()).toEqual([A]);
+  });
+
+  test("reserva acima da origem fora não é acordada", async () => {
+    setDown([B]);
+    healthy([A, C]);
+    await runCron();
+    expect(woken()).toEqual([C]);
   });
 
   test("GET sem o header do marcador não conta como saudável", async () => {

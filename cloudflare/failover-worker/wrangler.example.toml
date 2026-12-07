@@ -1,4 +1,4 @@
-# Worker de failover Netlify → Render para jolivan-pr.wdcsystems.tech.
+# Worker de failover entre hospedagens (ex.: Fly.io → Netlify → Render) para jolivan-pr.wdcsystems.tech.
 # Modelo versionado. Copie para wrangler.toml (ignorado pelo git) e preencha:
 # cp wrangler.example.toml wrangler.toml
 # Deploy pela CLI: `bunx wrangler login` e `bunx wrangler deploy` nesta pasta.
@@ -28,13 +28,19 @@ id = "ID_DO_NAMESPACE_KV"
 [vars]
 # Origens em ordem de prioridade, separadas por vírgula (quantas quiser).
 # Endereços padrão das hospedagens, não o domínio público.
-ORIGINS = "https://SEU-SITE.netlify.app,https://SEU-SERVICO.onrender.com"
+# Quando uma origem cai, o Worker já acorda as de baixo (as que dormem).
+ORIGINS = "https://SEU-APP.fly.dev,https://SEU-SITE.netlify.app,https://SEU-SERVICO.onrender.com"
 # Tempo até os headers antes de passar para a próxima (não vale para a última).
 ORIGIN_TIMEOUT_MS = "10000"
 # Opcional: origens pingadas em toda execução do cron (HEAD, sem corpo).
 # Ponha o Render aqui para ele não dormir: o failover não espera ~1 min de
 # cold start, ao custo de ~290 pings por dia. Vazio = gasto mínimo de rede.
 KEEP_WARM = ""
+# Origens que dormem sem tráfego (Render gratuito, ~1 min para acordar). Em vez
+# de ORIGIN_TIMEOUT_MS, esperam até COLD_START_TIMEOUT_MS antes da próxima; se
+# estiverem suspensas (limite do plano), respondem 503 e a próxima assume na hora.
+COLD_START_ORIGINS = ""
+COLD_START_TIMEOUT_MS = "90000"
 
 [observability]
 enabled = true

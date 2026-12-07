@@ -23,9 +23,17 @@
  *   POST/PUT/PATCH/DELETE não (podem já ter sido executados). Depois que o
  *   circuito abre, as próximas requisições, inclusive POST, vão para a seguinte.
  * - Se todas estiverem marcadas como fora, tenta mesmo assim, em ordem.
+ * - Reservas que dormem (Render gratuito, ~1 min para acordar): quando uma
+ *   origem cai, o Worker acorda na hora as de prioridade menor (HEAD em
+ *   /api/health, sem esperar a resposta). Enquanto houver origem fora, o cron
+ *   continua acordando as reservas a cada execução, para não dormirem no meio
+ *   da queda. Com tudo saudável, não gasta nada.
  *
  * Variáveis: ORIGINS (ou PRIMARY_ORIGIN + BACKUP_ORIGIN),
  *            ORIGIN_TIMEOUT_MS (opcional, padrão 10000; não vale para a última),
+ *            COLD_START_ORIGINS (opcional: origens que dormem, como o Render
+ *            gratuito; usam COLD_START_TIMEOUT_MS, padrão 90000, para dar tempo
+ *            de acordarem sem precisar ser a última da lista),
  *            KEEP_WARM (opcional: origens pingadas em toda execução do cron,
  *            para não dormirem e para detectar queda antes de um usuário).
  * Binding KV: FAILOVER_STATE.
@@ -112,10 +120,48 @@ async function getDown(env) {
   return localState.down;
 }
 
+/**
+ * Só dispara a requisição para a origem acordar: o resultado não importa e não
+ * mexe no circuito (uma reserva dormindo não responde em 10 s e seria marcada
+ * como fora sem estar). O Render começa a subir assim que a requisição chega,
+ * mesmo que ela seja abortada antes.
+ */
+export const WAKE_TIMEOUT_MS = 25_000;
+async function wake(origin) {
+  const url = new URL(HEALTH_PATH, origin);
+  url.searchParams.set("wake", Date.now().toString());
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WAKE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url.toString(), {
+      method: "HEAD",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: { "Cache-Control": "no-cache" },
+    });
+    await response.body?.cancel();
+  } catch {
+    // Ainda acordando ou fora: o cron verifica depois.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Origens de prioridade menor que a mais prioritária entre as que estão fora. */
+function standbyOrigins(origins, down) {
+  const first = origins.findIndex((o) => down[o]);
+  if (first === -1) return [];
+  return origins.slice(first + 1).filter((o) => !down[o]);
+}
+
 function openCircuit(env, ctx, origin, reason) {
   if (localState.down[origin]) return; // já registrado neste isolate
   localState.down = { ...localState.down, [origin]: { reason, since: Date.now() } };
   console.warn(`${origin} indisponível (${reason}). Usando a próxima origem.`);
+  // Acorda as reservas abaixo desta já agora, antes de precisarem delas.
+  const origins = getOrigins(env);
+  const backups = origins.slice(origins.indexOf(origin) + 1).filter((o) => !localState.down[o]);
+  if (backups.length > 0) ctx.waitUntil(Promise.all(backups.map(wake)));
   ctx.waitUntil(
     (async () => {
       // Lê sem cache e mescla, para não apagar o que outros isolates gravaram.
@@ -203,6 +249,8 @@ async function handleFetch(request, env, ctx) {
   const publicHost = new URL(request.url).host;
   const safe = SAFE_METHODS.has(request.method);
   const timeoutMs = Number(env.ORIGIN_TIMEOUT_MS ?? env.PRIMARY_TIMEOUT_MS) || 10_000;
+  const coldStart = new Set(parseList(env.COLD_START_ORIGINS));
+  const coldStartTimeoutMs = Number(env.COLD_START_TIMEOUT_MS) || 90_000;
 
   // Estáticos com hash no nome: servidos do cache da borda quando possível.
   const cacheKey =
@@ -228,8 +276,11 @@ async function handleFetch(request, env, ctx) {
 
     let response;
     try {
-      // A última não tem timeout: pode estar acordando (Render gratuito ~1 min).
-      response = await sendToOrigin(request, origin, isLast ? 0 : timeoutMs);
+      // A última não tem timeout. As que dormem (Render gratuito, ~1 min para
+      // acordar) têm um timeout maior; se estiverem suspensas respondem 503 na
+      // hora e a requisição segue para a próxima.
+      const limit = isLast ? 0 : coldStart.has(origin) ? coldStartTimeoutMs : timeoutMs;
+      response = await sendToOrigin(request, origin, limit);
     } catch (error) {
       console.error(`Falha em ${origin}:`, error);
       openCircuit(env, ctx, origin, "connection");
@@ -309,6 +360,9 @@ async function handleScheduled(env) {
     const toProbe = [...new Set([...Object.keys(current.down), ...keepWarm])].filter((o) =>
       known.has(o),
     );
+    // Durante uma queda, mantém acordadas as reservas que não são verificadas.
+    const toWake = standbyOrigins(origins, current.down).filter((o) => !toProbe.includes(o));
+    const waking = Promise.all(toWake.map(wake));
 
     const results = await Promise.all(
       toProbe.map(async (o) => {
@@ -339,6 +393,7 @@ async function handleScheduled(env) {
       after !== "" && Date.now() - current.writtenAt > STATE_REFRESH_AFTER_MS;
 
     if (before !== after || needsRefresh) await writeState(env, next);
+    await waking;
   } catch (error) {
     console.error("Erro ao atualizar o estado:", error);
   }
