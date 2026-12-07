@@ -1,58 +1,61 @@
 # syntax = docker/dockerfile:1
 
-# Adjust BUN_VERSION as desired
-ARG BUN_VERSION=1.3.14
-FROM oven/bun:${BUN_VERSION}-slim AS base
+# Imagem de produção (Fly.io e docker compose).
+# Runtime: Node 24 (o mesmo do Render). O bun só instala as dependências.
+ARG NODE_VERSION=24.22.1
+ARG BUN_VERSION=1.4.5
 
+FROM oven/bun:${BUN_VERSION}-slim AS bun
+
+FROM node:${NODE_VERSION}-slim AS base
 LABEL fly_launch_runtime="Next.js/Prisma"
-
-# Next.js/Prisma app lives here
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+# openssl: usado pelo Prisma; ca-certificates: TLS do Prisma Postgres.
+RUN apt-get update -qq && \
+    apt-get install --no-install-recommends -y openssl ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
-# Set production environment
-ENV NODE_ENV="production"
 
-
-# Throw-away build stage to reduce size of final image
+# Estágio de build (descartado na imagem final)
 FROM base AS build
 
-# Install packages needed to build node modules
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential openssl pkg-config python-is-python3
+# Valor fictício só para o build: o prisma7.config.ts exige DATABASE_URL e
+# src/lib/prisma.ts falha no import sem ela. Nenhuma conexão é aberta aqui; o
+# valor real vem dos secrets do Fly em tempo de execução.
+ARG DATABASE_URL="postgresql://build:build@localhost:5432/build"
 
-# Install node modules
-COPY bun.lock package-lock.json package.json ./
-COPY prisma .
-RUN bun install
+# Dependências (inclui as de dev: next build e prisma CLI). O schema vai em
+# prisma/ porque o `postinstall` roda `prisma generate`.
+COPY package.json bun.lock prisma7.config.ts ./
+COPY prisma ./prisma
+RUN bun install --frozen-lockfile
 
-# Generate Prisma Client
-RUN bunx prisma generate
-
-# Copy application code
 COPY . .
 
-# Build application
-RUN bunx next build --experimental-build-mode compile
-
-# Remove development dependencies
-RUN rm -rf node_modules && \
-    bun install --ci
+# Gera o client em src/generated/prisma (fica fora do contexto pelo
+# .dockerignore) e compila.
+ENV NODE_ENV=production
+RUN node_modules/.bin/prisma generate && node_modules/.bin/next build
 
 
-# Final stage for app image
+# Imagem final
 FROM base
+ENV NODE_ENV=production \
+    PORT=3000
 
-# Install packages needed for deployment
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y openssl && \
-    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+# Mantém node_modules completo: o release_command do Fly roda
+# `prisma migrate deploy`, e o prisma CLI é dependência de dev.
+COPY --from=build /app/package.json /app/prisma7.config.ts ./
+COPY --from=build /app/prisma ./prisma
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/public ./public
+COPY --from=build --chown=node:node /app/.next ./.next
+COPY --from=build /app/next.config.ts ./
+COPY --from=build /app/cache-handlers ./cache-handlers
 
-# Copy built application
-COPY --from=build /app /app
-
-# Entrypoint prepares the database.
-ENTRYPOINT [ "/app/docker-entrypoint.js" ]
-
-# Start the server by default, this can be overwritten at runtime
+USER node
 EXPOSE 3000
-CMD [ "bun", "run", "start" ]
+# Direto no Next (sem `bun run`) para receber o SIGTERM nos deploys.
+CMD ["node_modules/.bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]

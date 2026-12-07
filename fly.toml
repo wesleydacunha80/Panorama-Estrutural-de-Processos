@@ -1,24 +1,53 @@
-# fly.toml app configuration file generated for jolivan-prs on 2026-12-07T13:33:34Z
+# Fly.io — app jolivan-prs. Referência: https://fly.io/docs/reference/configuration/
 #
-# See https://docs.fly.io/reference/configuration for information about how to use this file.
+# Custo-alvo: abaixo de US$ 5/mês. Uma máquina shared-cpu-1x com 512 MB custa
+# ~US$ 3,3/mês ligada 24h; com auto_stop ela desliga sem tráfego e só cobra o
+# tempo ligada (+ ~US$ 0,15/GB/mês da imagem guardada).
 #
+# Secrets (uma vez, fora deste arquivo):
+#   fly secrets set DATABASE_URL="postgres://..." \
+#     BETTER_AUTH_SECRET="..." BETTER_AUTH_URL="https://jolivan-prs.fly.dev"
+# DATABASE_URL: URL direta do Prisma Postgres (postgres://), não prisma+postgres://.
+# BETTER_AUTH_SECRET: o mesmo do Render, para não deslogar ninguém.
 
 app = 'jolivan-prs'
 primary_region = 'iad'
+kill_signal = 'SIGTERM'
+kill_timeout = '10s'
 
 [build]
+  dockerfile = 'Dockerfile'
+
 [deploy]
-  release_command = 'bunx prisma migrate deploy'
+  # Roda numa máquina temporária antes de trocar a versão; se falhar, o deploy para.
+  release_command = 'node_modules/.bin/prisma migrate deploy'
+  strategy = 'immediate'
+
+[env]
+  NODE_ENV = 'production'
+  PORT = '3000'
 
 [http_service]
   internal_port = 3000
   force_https = true
+  # Desliga sem tráfego e liga na primeira requisição (~2-5 s de partida a frio).
   auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
 
+  [http_service.concurrency]
+    type = 'requests'
+    soft_limit = 50
+    hard_limit = 100
+
+  [[http_service.checks]]
+    method = 'GET'
+    path = '/api/health'
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+
 [[vm]]
-  memory = '1gb'
-  cpu_kind = 'shared'
-  cpus = 1
+  size = 'shared-cpu-1x'
+  memory = '512mb'

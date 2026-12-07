@@ -53,3 +53,16 @@ next-env.d.ts
 
 # dumps do banco (scripts/db-dump.mjs)
 /backups/
+
+# fora da imagem web (desktop, testes, ferramentas, git)
+/.git
+/.github
+/.claude
+/.impeccable
+/.devcontainer
+/src-tauri
+/references
+/tests
+/cloudflare
+/out
+*.md

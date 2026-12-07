@@ -6,6 +6,10 @@
 # Só o Redis:      bun run redis:up         (docker compose up -d redis)
 # Parar:           bun run services:down    (os dados do Postgres ficam no volume)
 #
+# App em produção (mesma imagem do Fly.io), com migrations antes de subir:
+#   BETTER_AUTH_SECRET=... docker compose --profile app up -d --build
+#   -> http://localhost:3000
+#
 # No .env:
 #   DATABASE_URL="postgresql://panorama:panorama@localhost:5432/panorama?schema=public"
 #   REDIS_URL="redis://localhost:6379"
@@ -52,6 +56,43 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+  # Imagem de produção (Dockerfile). Só sobe com `--profile app`, para que
+  # services:up e db:up continuem subindo apenas banco e Redis.
+  migrate:
+    profiles: ["app"]
+    build: .
+    image: jolivan-prs
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-panorama}:${POSTGRES_PASSWORD:-panorama}@postgres:5432/${POSTGRES_DB:-panorama}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    profiles: ["app"]
+    image: jolivan-prs
+    container_name: panorama-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-panorama}:${POSTGRES_PASSWORD:-panorama}@postgres:5432/${POSTGRES_DB:-panorama}?schema=public
+      REDIS_URL: redis://redis:6379
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
 volumes:
   postgres-data:
