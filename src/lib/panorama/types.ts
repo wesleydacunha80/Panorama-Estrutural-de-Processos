@@ -17,6 +17,15 @@ export type Area = {
   color: string;
 };
 
+/**
+ * Só a estrutura do Panorama (nomes, cores e vínculos), sem status nem Plano de
+ * Ação: é o que telas como a de usuários precisam. Rota `/api/panorama/structure`.
+ */
+export type PanoramaStructure = {
+  areas: Area[];
+  processes: Pick<Process, "id" | "areaId" | "name">[];
+};
+
 export type Process = {
   id: string;
   name: string;

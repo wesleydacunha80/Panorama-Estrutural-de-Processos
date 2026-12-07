@@ -68,7 +68,7 @@ import {
   toAppRole,
   type AppRole,
 } from "@/lib/permissions";
-import type { PanoramaData } from "@/lib/panorama/types";
+import type { PanoramaStructure } from "@/lib/panorama/types";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
@@ -160,6 +160,10 @@ function RoleBadge({ role }: { role?: string | null }) {
 
 type UserAccess =
   | { kind: "all" }
+  /** Estrutura do Panorama ainda carregando: não dá para resolver as áreas. */
+  | { kind: "loading" }
+  /** Estrutura do Panorama não carregou (erro na requisição). */
+  | { kind: "unavailable" }
   | {
       kind: "scoped";
       areas: {
@@ -178,9 +182,13 @@ type UserAccess =
 function resolveAccess(
   role: string | null | undefined,
   scope: UserScope | undefined,
-  structure: PanoramaData | undefined,
+  structure: PanoramaStructure | undefined,
+  structureFailed = false,
 ): UserAccess {
   if (ROLE_SCOPE[toAppRole(role)] === "all") return { kind: "all" };
+  // Sem a estrutura, nenhuma área seria encontrada e o usuário apareceria como
+  // "Nenhuma área liberada" até a requisição terminar.
+  if (!structure) return structureFailed ? { kind: "unavailable" } : { kind: "loading" };
   const areaById = new Map(structure?.areas.map((area) => [area.id, area]));
   const selected = new Map(scope?.processes.map((item) => [item.id, item.access]));
   const processIds = new Set<string>();
@@ -214,6 +222,12 @@ function resolveAccess(
 function AccessSummary({ access }: { access: UserAccess }) {
   if (access.kind === "all") {
     return <span className="text-xs text-muted-foreground">Todas as áreas</span>;
+  }
+  if (access.kind === "loading") {
+    return <Skeleton className="h-5 w-32" aria-label="Carregando áreas liberadas" />;
+  }
+  if (access.kind === "unavailable") {
+    return <span className="text-xs text-muted-foreground">Áreas indisponíveis</span>;
   }
   if (access.areas.length === 0) {
     return <span className="text-xs text-destructive">Nenhuma área liberada</span>;
@@ -600,14 +614,17 @@ export function UsersScreen({
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   // Estrutura do Panorama: nomes/cores das áreas e processos (filtros e coluna).
-  const { data: structure } = usePanoramaStructure(true);
+  const { data: structure, isError: structureFailed } = usePanoramaStructure(true);
 
   const accessByUser = useMemo(
     () =>
       new Map(
-        users.map((user) => [user.id, resolveAccess(user.role, user.scope, structure)]),
+        users.map((user) => [
+          user.id,
+          resolveAccess(user.role, user.scope, structure, structureFailed),
+        ]),
       ),
-    [structure, users],
+    [structure, structureFailed, users],
   );
 
   const roleOptions = MANAGEABLE_ROLES[viewerRole].map((role) => ({

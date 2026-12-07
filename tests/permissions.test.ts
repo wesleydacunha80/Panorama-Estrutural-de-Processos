@@ -15,6 +15,7 @@ import {
   editableScopeJson,
   mergeScopedDocument,
   scopeDocument,
+  scopeStructure,
   validateChanges,
   withSavedSteps,
   type PanoramaAccess,
@@ -138,6 +139,41 @@ describe("prazo de entrega", () => {
       ],
     };
     expect(validateChanges(doc, after, access("gerente"))).toBeNull();
+  });
+});
+
+describe("estrutura (/api/panorama/structure)", () => {
+  const structure = {
+    areas: doc.areas,
+    processes: doc.processes.map(({ id, areaId, name }) => ({ id, areaId, name })),
+  };
+  const ids = (value: { areas: { id: string }[]; processes: { id: string }[] }) => ({
+    areas: value.areas.map((item) => item.id),
+    processes: value.processes.map((item) => item.id),
+  });
+
+  test("perfil com escopo total vê tudo", () => {
+    expect(scopeStructure(structure, access("admin"))).toBe(structure);
+  });
+
+  test("segue exatamente o recorte do documento inteiro", () => {
+    for (const scope of [
+      access("supervisor", { areaIds: ["a1"] }),
+      access("user", { areaIds: ["a1"], processIds: ["p2"] }),
+      access("user", { areaIds: ["a1", "a2"], processIds: ["p1"] }),
+      access("user"),
+    ]) {
+      expect(ids(scopeStructure(structure, scope))).toEqual(ids(scopeDocument(doc, scope)));
+    }
+  });
+
+  test("área limitada a processos só mostra os processos selecionados", () => {
+    const scoped = scopeStructure(structure, access("user", { areaIds: ["a1"], processIds: ["p2"] }));
+    expect(ids(scoped)).toEqual({ areas: ["a1"], processes: ["p2"] });
+  });
+
+  test("sem áreas atribuídas não vê nada", () => {
+    expect(ids(scopeStructure(structure, access("user")))).toEqual({ areas: [], processes: [] });
   });
 });
 

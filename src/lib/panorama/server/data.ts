@@ -9,6 +9,7 @@ import type {
   ActionStatus,
   Dimension,
   PanoramaData,
+  PanoramaStructure,
   ProcessStatus,
 } from "@/lib/panorama/types";
 
@@ -111,6 +112,32 @@ export async function getPanoramaDocument(): Promise<PanoramaData> {
   cacheTag(PANORAMA_TAG);
   cacheLife(PANORAMA_CACHE_LIFE);
   return readPanoramaDocument();
+}
+
+/** Só áreas e processos (id, nome, cor, área), direto do banco. */
+export async function readPanoramaStructure(): Promise<PanoramaStructure> {
+  const [areas, processes] = await Promise.all([
+    prisma.area.findMany({
+      orderBy: [{ order: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, color: true },
+    }),
+    prisma.process.findMany({
+      orderBy: [{ area: { order: "asc" } }, { id: "asc" }],
+      select: { id: true, areaId: true, name: true },
+    }),
+  ]);
+  return { areas, processes };
+}
+
+/**
+ * Estrutura com cache compartilhado. Usa a mesma tag do documento: toda escrita
+ * que chama `invalidatePanoramaDocument()` expira as duas juntas.
+ */
+export async function getPanoramaStructure(): Promise<PanoramaStructure> {
+  "use cache: remote";
+  cacheTag(PANORAMA_TAG);
+  cacheLife(PANORAMA_CACHE_LIFE);
+  return readPanoramaStructure();
 }
 
 /** Expira o documento em cache imediatamente (chame após cada escrita). */

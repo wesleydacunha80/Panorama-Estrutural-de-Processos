@@ -26,8 +26,10 @@ export type EditableScope = {
   processIds: string[] | null;
 };
 
+type HasProcesses = { processes: Pick<Process, "id" | "areaId">[] };
+
 /** Áreas em que o usuário está limitado a processos específicos. */
-export function restrictedAreaIds(document: PanoramaData, access: PanoramaAccess) {
+export function restrictedAreaIds(document: HasProcesses, access: PanoramaAccess) {
   return new Set(
     document.processes
       .filter((process) => access.processIds.has(process.id))
@@ -80,6 +82,27 @@ export function editableScopeJson(
 
 // ------------------------------------------------------------------- leitura
 
+/**
+ * Recorta áreas e processos para o que o usuário pode ver. Base de
+ * `scopeDocument` e da rota `/api/panorama/structure`: as duas seguem a mesma regra.
+ */
+export function scopeStructure<
+  T extends { areas: { id: string }[]; processes: Pick<Process, "id" | "areaId">[] },
+>(document: T, access: PanoramaAccess): T {
+  if (access.scope === "all") return document;
+
+  const restricted = restrictedAreaIds(document, access);
+  return {
+    ...document,
+    areas: document.areas.filter((area) => access.areaIds.has(area.id)),
+    processes: document.processes.filter(
+      (process) =>
+        access.areaIds.has(process.areaId) &&
+        (!restricted.has(process.areaId) || access.processIds.has(process.id)),
+    ),
+  };
+}
+
 /** Recorta o documento para o que o usuário pode ver. */
 export function scopeDocument(
   document: PanoramaData,
@@ -87,18 +110,10 @@ export function scopeDocument(
 ): PanoramaData {
   if (access.scope === "all") return document;
 
-  const restricted = restrictedAreaIds(document, access);
-  const processes = document.processes.filter(
-    (process) =>
-      access.areaIds.has(process.areaId) &&
-      (!restricted.has(process.areaId) || access.processIds.has(process.id)),
-  );
-  const visibleProcessIds = new Set(processes.map((process) => process.id));
-
+  const scoped = scopeStructure(document, access);
+  const visibleProcessIds = new Set(scoped.processes.map((process) => process.id));
   return {
-    ...document,
-    areas: document.areas.filter((area) => access.areaIds.has(area.id)),
-    processes,
+    ...scoped,
     actions: document.actions.filter((action) =>
       visibleProcessIds.has(action.processId),
     ),

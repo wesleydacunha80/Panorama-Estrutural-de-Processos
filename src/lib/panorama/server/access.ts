@@ -13,6 +13,7 @@ export {
   restrictedAreaIds,
   sameDocument,
   scopeDocument,
+  scopeStructure,
   validateChanges,
   withSavedSteps,
   type PanoramaAccess,

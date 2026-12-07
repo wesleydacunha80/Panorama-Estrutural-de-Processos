@@ -13,7 +13,7 @@ import {
   ROLE_SCOPE,
   type AppRole,
 } from "@/lib/permissions";
-import type { PanoramaData } from "@/lib/panorama/types";
+import type { PanoramaData, PanoramaStructure } from "@/lib/panorama/types";
 import { ROLE_STYLE } from "./role-style";
 import { ApiError, apiFetch, apiSave } from "@/lib/api";
 
@@ -36,11 +36,18 @@ export function usePanoramaStructure(enabled: boolean) {
     queryKey: ["admin-panorama-structure"],
     enabled,
     staleTime: 30_000,
-    queryFn: async () => {
-      const response = await apiFetch("/api/panorama", { cache: "no-store" });
-      if (!response.ok) throw new ApiError("Não foi possível carregar as áreas e processos.", response.status);
-      const body = (await response.json()) as { data: PanoramaData };
-      return body.data;
+    queryFn: async (): Promise<PanoramaStructure> => {
+      const response = await apiFetch("/api/panorama/structure", { cache: "no-store" });
+      if (response.ok) return ((await response.json()) as { data: PanoramaStructure }).data;
+      // 404: a hospedagem que atendeu ainda está numa versão sem a rota (deploys
+      // do failover não são simultâneos). Usa o documento inteiro, como antes.
+      if (response.status !== 404) {
+        throw new ApiError("Não foi possível carregar as áreas e processos.", response.status);
+      }
+      const fallback = await apiFetch("/api/panorama", { cache: "no-store" });
+      if (!fallback.ok) throw new ApiError("Não foi possível carregar as áreas e processos.", fallback.status);
+      const { areas, processes } = ((await fallback.json()) as { data: PanoramaData }).data;
+      return { areas, processes };
     },
   });
 }
