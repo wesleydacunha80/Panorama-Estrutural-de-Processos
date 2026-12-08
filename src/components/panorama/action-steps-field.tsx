@@ -437,13 +437,13 @@ export function ActionStepsField({
               <UserRound aria-hidden="true" className="size-3.5" />
               Responsáveis
             </span>
-            {/* Vazio = os da ação (mostrados no placeholder). */}
+            {/* Vazio = recebe os da ação ao salvar (mostrados no placeholder). */}
             <ResponsiblesField
               value={step.responsibles}
               onChange={(next) => update(step.id, { responsibles: next })}
               suggestions={responsibleSuggestions}
               placeholder={formatResponsibles(actionResponsibles) || "Os da ação"}
-              ariaLabel={`Responsáveis da ${label} (vazio = os da ação)`}
+              ariaLabel={`Responsáveis da ${label} (vazio = recebe os da ação ao salvar)`}
             />
           </div>
           <div className="grid min-w-0 gap-1">
@@ -619,7 +619,7 @@ export function ActionStepsField({
 
       {!readOnly && showList ? (
         <p id={helpId} className="-mt-1 text-xs text-muted-foreground">
-          Responsável em branco segue o da ação. Prazo (*) obrigatório
+          Responsável em branco recebe o da ação ao salvar. Prazo (*) obrigatório
           {maxDate
             ? "; a etapa nova já vem com o prazo da ação."
             : " em toda etapa."}

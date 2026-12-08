@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  fillStepResponsibles,
   formatResponsibles,
   legacyResponsibles,
   normalizeResponsibles,
@@ -56,6 +57,24 @@ describe("responsáveis", () => {
     expect(stepResponsibles({ responsibles: [] }, { responsibles: ["Ana"] })).toEqual(["Ana"]);
     expect(stepResponsibles({ responsibles: ["Bia"] }, { responsibles: ["Ana"] })).toEqual(["Bia"]);
     expect(formatResponsibles(["Ana", "Bruno"])).toBe("Ana, Bruno");
+  });
+
+  test("ao salvar, etapa sem responsável recebe uma cópia dos da ação", () => {
+    const action = ["Ana", "Bruno"];
+    const steps = [
+      { id: "s1", responsibles: [] as string[] },
+      { id: "s2", responsibles: ["Bia"] },
+    ];
+    const filled = fillStepResponsibles(steps, action);
+    expect(filled).toEqual([
+      { id: "s1", responsibles: ["Ana", "Bruno"] },
+      { id: "s2", responsibles: ["Bia"] },
+    ]);
+    // Cópia: mexer na lista da ação depois não altera a etapa.
+    expect(filled[0].responsibles).not.toBe(action);
+    expect(filled[1]).toBe(steps[1]);
+    // Ação sem responsáveis: nada muda.
+    expect(fillStepResponsibles(steps, [])).toBe(steps);
   });
 });
 

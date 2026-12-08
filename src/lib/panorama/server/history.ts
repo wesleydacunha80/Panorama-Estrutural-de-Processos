@@ -21,9 +21,14 @@ function cutoff(): Date {
   return new Date(Date.now() - historyDays() * 24 * 60 * 60 * 1000);
 }
 
+/** Limpeza da retenção no máximo uma vez por hora (por instância), não a cada gravação. */
+const PURGE_INTERVAL_MS = 60 * 60 * 1000;
+let lastPurgeAt = 0;
+
 /**
- * Registra o que mudou numa gravação e apaga o que passou da retenção.
- * Melhor esforço: roda depois da gravação e nunca a desfaz. Se falhar (ex.: a
+ * Registra o que mudou numa gravação e apaga o que passou da retenção (no
+ * máximo uma vez por hora). Melhor esforço: roda depois da resposta (`after` na
+ * rota) e nunca desfaz a gravação. Se falhar (ex.: a
  * tabela ainda não foi criada pela migração), só fica no log do servidor.
  */
 export async function recordDocumentChanges(
@@ -50,7 +55,11 @@ export async function recordDocumentChanges(
         })),
       });
     }
-    await prisma.changeLog.deleteMany({ where: { at: { lt: cutoff() } } });
+    const now = Date.now();
+    if (now - lastPurgeAt >= PURGE_INTERVAL_MS) {
+      lastPurgeAt = now;
+      await prisma.changeLog.deleteMany({ where: { at: { lt: cutoff() } } });
+    }
   } catch (error) {
     console.error("Histórico de alterações não registrado:", error);
   }

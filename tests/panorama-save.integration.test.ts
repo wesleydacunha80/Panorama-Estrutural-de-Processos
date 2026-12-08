@@ -49,6 +49,17 @@ mock.module("next/cache", () => ({
   updateTag() {},
 }));
 mock.module("@/lib/realtime", () => ({ emitRealtimeEvent() {} }));
+// `after` (histórico gravado depois da resposta): fora do Next não há escopo de
+// requisição; guarda a tarefa para os testes esperarem antes de conferir.
+const afterTasks: Promise<unknown>[] = [];
+mock.module("next/server", () => ({
+  after(task: (() => unknown) | Promise<unknown>) {
+    afterTasks.push(Promise.resolve(typeof task === "function" ? task() : task));
+  },
+}));
+async function settleAfterTasks() {
+  await Promise.all(afterTasks.splice(0));
+}
 
 type Route = typeof import("@/app/api/panorama/route");
 let route: Route;
@@ -145,6 +156,7 @@ async function rowCountsOf(data: PanoramaData) {
 }
 
 async function changeLogCount() {
+  await settleAfterTasks();
   const result = await db.query<{ n: string }>(`select count(*)::text as n from "change_log"`);
   return Number(result.rows[0].n);
 }

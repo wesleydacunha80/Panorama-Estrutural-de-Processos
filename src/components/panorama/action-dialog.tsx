@@ -45,7 +45,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ActionStepsField } from "@/components/panorama/action-steps-field";
 import { ResponsiblesField } from "@/components/panorama/responsibles-field";
-import { formatResponsibles } from "@/lib/panorama/responsibles";
+import { fillStepResponsibles, formatResponsibles } from "@/lib/panorama/responsibles";
 import { ActionHistory } from "@/components/panorama/history/action-history";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
@@ -667,7 +667,8 @@ export function ActionDialog({
       dueDate: dueDateLocked && action ? action.dueDate : dueDate,
       progress,
       notes: notes.trim(),
-      steps,
+      // Etapa sem responsável fica com os da ação (gravado, não só herdado).
+      steps: fillStepResponsibles(steps, responsibles),
     };
 
     // A gravação é otimista: a tela muda na hora e o aviso de sucesso só vem

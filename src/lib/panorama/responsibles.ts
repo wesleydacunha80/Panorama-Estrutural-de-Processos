@@ -87,6 +87,20 @@ export function formatResponsibles(names: readonly string[]): string {
   return names.join(", ");
 }
 
+/**
+ * Etapas sem responsável recebem uma cópia dos responsáveis da ação (gravado
+ * ao salvar pelo formulário da ação). Etapas com responsável ficam como estão.
+ */
+export function fillStepResponsibles<T extends { responsibles: string[] }>(
+  steps: T[],
+  actionResponsibles: readonly string[],
+): T[] {
+  if (!actionResponsibles.length) return steps;
+  return steps.map((step) =>
+    step.responsibles.length ? step : { ...step, responsibles: [...actionResponsibles] },
+  );
+}
+
 /** Responsáveis efetivos da etapa: os dela ou, se vazia, os da ação. */
 export function stepResponsibles(
   step: { responsibles: readonly string[] },

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { panoramaDataSchema, panoramaPatchSchema } from "@/lib/panorama/schema";
 import type { IncomingPanoramaData } from "@/lib/panorama/access-rules";
@@ -296,11 +297,15 @@ async function saveDocument(
   }
 
   // Histórico de alterações (antes/depois por item), para consultar e restaurar.
-  await recordDocumentChanges(
-    current,
-    document,
-    { userId: access.userId, userName: access.userName ?? "" },
-    now,
+  // Roda depois da resposta (`after`): é melhor esforço e não precisa atrasar a
+  // confirmação do salvamento. `current` e `document` não mudam depois daqui.
+  after(() =>
+    recordDocumentChanges(
+      current,
+      document,
+      { userId: access.userId, userName: access.userName ?? "" },
+      now,
+    ),
   );
 
   // Expira o cache na hora e responde com o que acabou de ser salvo.
