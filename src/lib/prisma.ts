@@ -25,16 +25,15 @@ const isPostgres = /^postgres(?:ql)?:\/\//i.test(databaseUrl);
  * - `connectionTimeoutMillis` (padrão do pg: 0 = espera para sempre). 10 s em vez
  *   dos 5 s do v6: conectar a este banco leva ~2 s e, no pg, o prazo inclui a
  *   espera por uma conexão livre no pool.
- * - `min` 2 e `keepAlive`: depois de 5 min parado ainda sobram 2 conexões abertas,
- *   e a rede não as derruba por inatividade. `max` fica no padrão (10).
+ * - `max` no padrão do pg (10 por servidor).
+ * - Sem `min`: depois de 5 min parado todas as conexões fecham, para o Layerbase
+ *   poder desligar o banco por inatividade.
  */
 const adapter = isPostgres
   ? new PrismaPg({
       connectionString: databaseUrl,
       idleTimeoutMillis: 5 * 60_000,
       connectionTimeoutMillis: 10_000,
-      min: 2,
-      keepAlive: true,
     })
   : new PrismaLibSql({ url: databaseUrl });
 
