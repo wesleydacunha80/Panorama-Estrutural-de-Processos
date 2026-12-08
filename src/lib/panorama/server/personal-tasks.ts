@@ -1,16 +1,14 @@
 import type { Prisma } from "@/generated/prisma/client";
-import {
-  DONE_VISIBLE_DAYS,
-  type PersonalTask,
-  type PersonalTaskUpdate,
+import type {
+  PersonalTask,
+  PersonalTaskRange,
+  PersonalTaskUpdate,
 } from "@/lib/panorama/personal-tasks";
 
 /**
  * Regras puras das tarefas pessoais (sem banco), usadas por
  * `src/app/api/tarefas`. As rotas filtram toda consulta pelo `userId` da sessão.
  */
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Colunas devolvidas ao cliente (nunca o `userId`). */
 export const personalTaskSelect = {
@@ -48,17 +46,12 @@ export function toPersonalTask(row: PersonalTaskRow): PersonalTask {
   };
 }
 
-/** Concluídas antes deste instante saem da lista. */
-export function doneVisibleSince(now: Date): Date {
-  return new Date(now.getTime() - DONE_VISIBLE_DAYS * DAY_MS);
-}
-
-/** Filtro da listagem: em aberto + concluídas recentes, só do usuário. */
-export function visibleTasksWhere(userId: string, now: Date): Prisma.PersonalTaskWhereInput {
-  return {
-    userId,
-    OR: [{ done: false }, { done: true, doneAt: { gte: doneVisibleSince(now) } }],
-  };
+/** Concluídas do usuário com prazo (AAAA-MM-DD) dentro do período do filtro. */
+export function doneTasksWhere(userId: string, range: PersonalTaskRange): Prisma.PersonalTaskWhereInput {
+  const dueDate: Prisma.StringFilter = {};
+  if (range.from) dueDate.gte = range.from;
+  if (range.to) dueDate.lte = range.to;
+  return { userId, done: true, ...(range.from || range.to ? { dueDate } : {}) };
 }
 
 /** Ordem da listagem: em aberto primeiro, depois prazo, criação e id (determinística). */

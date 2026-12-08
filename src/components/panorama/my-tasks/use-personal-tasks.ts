@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch, apiSave, shouldRetryRead } from "@/lib/api";
 import type {
   PersonalTask,
   PersonalTaskCreate,
+  PersonalTaskRange,
   PersonalTaskUpdate,
 } from "@/lib/panorama/personal-tasks";
 
@@ -19,8 +20,12 @@ async function errorMessage(response: Response, fallback: string) {
   return body?.error || fallback;
 }
 
-async function fetchTasks(): Promise<PersonalTask[]> {
-  const response = await apiFetch("/api/tarefas", { cache: "no-store" });
+async function fetchTasks(range: PersonalTaskRange): Promise<PersonalTask[]> {
+  const params = new URLSearchParams();
+  if (range.from) params.set("from", range.from);
+  if (range.to) params.set("to", range.to);
+  const query = params.size ? `?${params}` : "";
+  const response = await apiFetch(`/api/tarefas${query}`, { cache: "no-store" });
   if (!response.ok) {
     throw new ApiError(
       await errorMessage(response, "Não foi possível carregar as tarefas."),
@@ -35,14 +40,17 @@ type Result = { ok: true; task?: PersonalTask } | { ok: false; error: string };
 const OFFLINE = "Sem conexão com o servidor. Tente de novo em instantes.";
 
 /**
- * Tarefas pessoais (aba Tarefas). Toda alteração aparece na hora (otimista) e
- * volta ao estado do servidor se ele recusar.
+ * Tarefas pessoais (aba Tarefas): em aberto + concluídas com prazo no período do
+ * filtro (`range`). Toda alteração aparece na hora (otimista) em todos os
+ * períodos em cache e volta ao estado do servidor se ele recusar.
  */
-export function usePersonalTasks() {
+export function usePersonalTasks(range: PersonalTaskRange = { from: "", to: "" }) {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: PERSONAL_TASKS_KEY,
-    queryFn: fetchTasks,
+    queryKey: [...PERSONAL_TASKS_KEY, range.from, range.to],
+    queryFn: () => fetchTasks(range),
+    // Trocar o período mantém a lista anterior até a nova chegar (sem piscar o skeleton).
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     retry: shouldRetryRead,
@@ -50,8 +58,8 @@ export function usePersonalTasks() {
 
   const setTasks = useCallback(
     (update: (tasks: PersonalTask[]) => PersonalTask[]) =>
-      queryClient.setQueryData<PersonalTask[]>(PERSONAL_TASKS_KEY, (current) =>
-        update(current ?? []),
+      queryClient.setQueriesData<PersonalTask[]>({ queryKey: PERSONAL_TASKS_KEY }, (current) =>
+        current ? update(current) : current,
       ),
     [queryClient],
   );

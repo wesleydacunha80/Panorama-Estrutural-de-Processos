@@ -4,9 +4,10 @@ import {
   MAX_DONE_VISIBLE,
   MAX_OPEN_TASKS,
   personalTaskCreateSchema,
+  personalTaskRangeSchema,
 } from "@/lib/panorama/personal-tasks";
 import {
-  doneVisibleSince,
+  doneTasksWhere,
   json,
   personalTaskSelect,
   toPersonalTask,
@@ -18,13 +19,19 @@ import {
  * só lê e cria as próprias (toda consulta filtra pelo `userId` da sessão).
  */
 
-export async function GET() {
+export async function GET(request: Request) {
   const access = await getPanoramaAccess();
   if (!access) return json({ error: "Não autenticado." }, 401);
 
-  // Duas consultas com teto: as em aberto (limitadas por MAX_OPEN_TASKS) e só as
-  // MAX_DONE_VISIBLE concluídas mais recentes, para o GET não crescer sem fim.
-  const now = new Date();
+  const params = new URL(request.url).searchParams;
+  const range = personalTaskRangeSchema.safeParse({
+    from: params.get("from") ?? undefined,
+    to: params.get("to") ?? undefined,
+  });
+  if (!range.success) return json({ error: "Período inválido." }, 400);
+
+  // Duas consultas com teto: as em aberto (limitadas por MAX_OPEN_TASKS) e as
+  // concluídas com prazo no período do filtro (as MAX_DONE_VISIBLE mais recentes).
   const [open, done] = await Promise.all([
     prisma.personalTask.findMany({
       where: { userId: access.userId, done: false },
@@ -33,7 +40,7 @@ export async function GET() {
       select: personalTaskSelect,
     }),
     prisma.personalTask.findMany({
-      where: { userId: access.userId, done: true, doneAt: { gte: doneVisibleSince(now) } },
+      where: doneTasksWhere(access.userId, range.data),
       orderBy: [{ doneAt: "desc" }, { id: "asc" }],
       take: MAX_DONE_VISIBLE,
       select: personalTaskSelect,

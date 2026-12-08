@@ -3,9 +3,7 @@ import {
   agendaByDate,
   agendaBucket,
   buildAgendaItems,
-  concludedOn,
   filterAgenda,
-  withinDoneWindow,
   groupAgenda,
   matchesStatus,
   presetRange,
@@ -105,14 +103,16 @@ describe("agenda", () => {
     expect(matchesStatus({ done: true, overdue: false }, "concluidas")).toBe(true);
   });
 
-  test("concluídas: janela de 7 dias pela conclusão (tarefa) ou pelo prazo (ação/etapa)", () => {
-    const doneTask = items.find((i) => i.key === "task:t3")!; // concluída em 05/12
-    expect(concludedOn(doneTask)).toBe("2026-12-05");
-    expect(withinDoneWindow(doneTask, TODAY)).toBe(true);
-    expect(withinDoneWindow(doneTask, "2026-12-20")).toBe(false);
-    const doneAction = { ...items.find((i) => i.key === "action:A-2")!, done: true }; // prazo 01/12
-    expect(withinDoneWindow(doneAction, TODAY)).toBe(true);
-    expect(withinDoneWindow(doneAction, "2026-12-09")).toBe(false);
+  test("concluídas seguem o mesmo período do prazo das em aberto", () => {
+    const name = () => "";
+    const filter = (from: string, to: string) =>
+      filterAgenda(items, { search: "", from, to, kinds: ["task"] }, name)
+        .filter((i) => i.done)
+        .map((i) => i.key);
+    // t3: concluída, prazo 04/12.
+    expect(filter("", "")).toEqual(["task:t3"]);
+    expect(filter("2026-12-01", "2026-12-04")).toEqual(["task:t3"]);
+    expect(filter("2026-12-05", "")).toEqual([]);
   });
 
   test("períodos prontos", () => {

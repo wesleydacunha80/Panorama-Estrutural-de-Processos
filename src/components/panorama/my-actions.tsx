@@ -34,11 +34,9 @@ import { pluralize, todayISO } from "@/lib/panorama/format";
 import {
   AGENDA_KINDS,
   buildAgendaItems,
-  DONE_WINDOW_DAYS,
   filterAgenda,
   groupAgenda,
   matchesStatus,
-  withinDoneWindow,
   type AgendaItem,
   type AgendaKind,
   type AgendaStatus,
@@ -117,7 +115,6 @@ export function MyActionsScreen() {
   const session = useCurrentSession();
   const { actions, processes, updateAction, permissions, canEditProcess } = usePanorama();
   const loadState = usePanoramaLoadState();
-  const tasksApi = usePersonalTasks();
   const { toast } = useToast();
 
   const [now] = useState(() => new Date());
@@ -149,6 +146,8 @@ export function MyActionsScreen() {
 
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<Period>(ANY_PERIOD);
+  // O período do topo também define quais concluídas o servidor devolve.
+  const tasksApi = usePersonalTasks({ from: period.from, to: period.to });
   // Trocar o período leva o calendário para onde ele começa (ou volta para hoje),
   // para o usuário não ficar olhando um mês sem nada do filtro.
   const changePeriod = (next: Period) => {
@@ -193,19 +192,16 @@ export function MyActionsScreen() {
     () => buildAgendaItems(actions, userName, tasksApi.tasks, today),
     [actions, userName, tasksApi.tasks, today],
   );
-  // Concluídas: por padrão só a última semana; com um período escolhido, vale o período.
-  const [showAllDone, setShowAllDone] = useState(false);
-  const doneWindow = period.preset === "qualquer" && !showAllDone;
-
   // Busca e período (todos os tipos): base das contagens dos filtros de tipo.
+  // Concluídas seguem o mesmo período do prazo que as em aberto.
   const searchedItems = useMemo(
     () =>
       filterAgenda(
         allItems,
         { search, from: period.from, to: period.to, kinds: AGENDA_KINDS },
         processName,
-      ).filter((item) => !item.done || !doneWindow || withinDoneWindow(item, today)),
-    [allItems, search, period.from, period.to, processName, doneWindow, today],
+      ),
+    [allItems, search, period.from, period.to, processName],
   );
   // Busca, período e tipos valem para lista e calendário; a aba escolhe a situação.
   const filteredItems = useMemo(
@@ -415,7 +411,7 @@ export function MyActionsScreen() {
       <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         {/* Busca e período filtram; o cadastro abre num modal. */}
         <div role="search" className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-4 py-3 sm:px-5">
-          <div className="relative min-w-56 flex-1">
+          <div className="relative min-w-0 flex-1 max-sm:basis-full sm:min-w-56">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -433,7 +429,7 @@ export function MyActionsScreen() {
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Limpar pesquisa"
-                className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5"
               >
                 <X aria-hidden="true" className="size-3.5" />
               </button>
@@ -448,7 +444,12 @@ export function MyActionsScreen() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2 sm:px-5">
-          <div role="tablist" aria-label="Situação" className="-mx-1 flex gap-1">
+          {/* Celular: as três abas ocupam a linha e, se ainda não couberem, rolam dentro dela. */}
+          <div
+            role="tablist"
+            aria-label="Situação"
+            className="-mx-1 flex gap-1 max-sm:-mx-2 max-sm:-my-1 max-sm:w-[calc(100%+1rem)] max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:p-1 max-sm:[scrollbar-width:none]"
+          >
             {(
               [
                 { value: "abertas", label: "Em aberto" },
@@ -466,7 +467,7 @@ export function MyActionsScreen() {
                   aria-selected={selected}
                   onClick={() => setStatus(value)}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground outline-none select-none",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none select-none max-sm:flex-1 max-sm:justify-center max-sm:gap-1 max-sm:px-2",
                     "transition-colors duration-150 ease-(--ease-out) hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
                     "aria-selected:bg-primary/10 aria-selected:text-primary pointer-coarse:h-11",
                   )}
@@ -486,7 +487,12 @@ export function MyActionsScreen() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Visualização" className="flex rounded-lg bg-muted p-0.5">
+          {/* Mesmo seletor de visualização do Plano de ação (`ViewToggle` em user/plano-de-acao). */}
+          <div
+            role="group"
+            aria-label="Visualização"
+            className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5 ring-1 ring-foreground/8"
+          >
             {VIEWS.map(({ value, label, icon: Icon }) => (
               <button
                 key={value}
@@ -495,8 +501,8 @@ export function MyActionsScreen() {
                 onClick={() => updatePrefs({ ...prefs, view: value })}
                 className={cn(
                   "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground outline-none select-none",
-                  "transition-colors duration-150 ease-(--ease-out) hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-                  "aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs pointer-coarse:h-10",
+                  "transition-[color,background-color,box-shadow] duration-150 ease-(--ease-out) hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                  "aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs aria-pressed:not-focus-visible:ring-1 aria-pressed:not-focus-visible:ring-foreground/10 pointer-coarse:h-10",
                 )}
               >
                 <Icon aria-hidden="true" className="size-4" />
@@ -539,22 +545,9 @@ export function MyActionsScreen() {
             <span className="flex-1 text-destructive">
               Não foi possível carregar suas tarefas pessoais. As ações e etapas continuam abaixo.
             </span>
-            <Button variant="outline" size="sm" onClick={() => void tasksApi.refetch()}>
+            <Button variant="outline" size="sm" onClick={() => void tasksApi.refetch()} className="pointer-coarse:h-11">
               <RotateCw data-icon="inline-start" />
               Tentar de novo
-            </Button>
-          </div>
-        ) : null}
-
-        {status === "concluidas" && period.preset === "qualquer" ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/30 px-4 py-2 text-sm text-muted-foreground sm:px-5">
-            <span aria-live="polite" className="flex-1">
-              {showAllDone
-                ? "Mostrando todas as concluídas (tarefas concluídas ficam até 30 dias)."
-                : `Mostrando as concluídas dos últimos ${DONE_WINDOW_DAYS} dias.`}
-            </span>
-            <Button variant="ghost" size="sm" onClick={() => setShowAllDone((value) => !value)}>
-              {showAllDone ? `Só os últimos ${DONE_WINDOW_DAYS} dias` : "Ver todas"}
             </Button>
           </div>
         ) : null}
@@ -634,14 +627,14 @@ function MyActionsSkeleton() {
           <Skeleton className="h-5 w-64" />
         </div>
         <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-          <div className="flex gap-2 border-b px-4 py-3 sm:px-5">
-            <Skeleton className="h-8 flex-1" />
-            <Skeleton className="h-8 w-44" />
+          <div className="flex flex-wrap gap-2 border-b px-4 py-3 sm:px-5">
+            <Skeleton className="h-8 flex-1 max-sm:basis-full" />
+            <Skeleton className="h-8 w-44 max-sm:w-36" />
             <Skeleton className="h-8 w-28" />
           </div>
-          <div className="flex justify-between border-b px-4 py-2 sm:px-5">
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="h-7 w-64" />
+          <div className="flex flex-wrap justify-between gap-2 border-b px-4 py-2 sm:px-5">
+            <Skeleton className="h-7 w-48 max-sm:w-full" />
+            <Skeleton className="h-7 w-64 max-sm:w-full" />
           </div>
           <ListSkeleton />
         </div>

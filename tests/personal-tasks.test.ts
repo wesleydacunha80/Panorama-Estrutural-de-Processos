@@ -1,18 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
-  DONE_VISIBLE_DAYS,
   MAX_TASK_NOTES_LENGTH,
   MAX_TASK_TITLE_LENGTH,
   personalTaskCreateSchema,
   personalTaskIdSchema,
+  personalTaskRangeSchema,
   personalTaskUpdateSchema,
 } from "@/lib/panorama/personal-tasks";
 import {
-  doneVisibleSince,
+  doneTasksWhere,
   personalTaskUpdateData,
   reopens,
   toPersonalTask,
-  visibleTasksWhere,
 } from "@/lib/panorama/server/personal-tasks";
 
 const now = new Date("2026-12-06T12:00:00.000Z");
@@ -88,13 +87,26 @@ describe("regras das tarefas pessoais", () => {
     expect(reopens({ title: "x" }, true)).toBe(false);
   });
 
-  test("concluídas visíveis por DONE_VISIBLE_DAYS dias e sempre filtradas pelo dono", () => {
-    const since = doneVisibleSince(now);
-    expect(now.getTime() - since.getTime()).toBe(DONE_VISIBLE_DAYS * 24 * 60 * 60 * 1000);
-    expect(visibleTasksWhere("u1", now)).toEqual({
+  test("concluídas: filtradas pelo dono e pelo período do prazo (sem período, sem limite de data)", () => {
+    expect(doneTasksWhere("u1", { from: "", to: "" })).toEqual({ userId: "u1", done: true });
+    expect(doneTasksWhere("u1", { from: "2026-12-01", to: "2026-12-31" })).toEqual({
       userId: "u1",
-      OR: [{ done: false }, { done: true, doneAt: { gte: since } }],
+      done: true,
+      dueDate: { gte: "2026-12-01", lte: "2026-12-31" },
     });
+    expect(doneTasksWhere("u1", { from: "", to: "2026-12-31" })).toEqual({
+      userId: "u1",
+      done: true,
+      dueDate: { lte: "2026-12-31" },
+    });
+  });
+
+  test("período da query: vazio ou AAAA-MM-DD válido", () => {
+    expect(personalTaskRangeSchema.parse({})).toEqual({ from: "", to: "" });
+    expect(personalTaskRangeSchema.parse({ from: "2026-12-01" })).toEqual({ from: "2026-12-01", to: "" });
+    expect(personalTaskRangeSchema.safeParse({ from: "01/12/2026" }).success).toBe(false);
+    expect(personalTaskRangeSchema.safeParse({ to: "2026-13-01" }).success).toBe(false);
+    expect(personalTaskRangeSchema.safeParse({ from: "' or 1=1" }).success).toBe(false);
   });
 
   test("serializa datas em ISO e não expõe userId", () => {

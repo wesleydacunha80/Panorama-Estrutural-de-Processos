@@ -297,7 +297,7 @@ export const AgendaRow = memo(function AgendaRow({
           onClick={() => onRemoveTask(task)}
           aria-label={`Excluir: ${item.title}`}
           title="Excluir"
-          className="-mr-1.5 shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-destructive focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="relative -mr-1.5 shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-destructive focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
         >
           <Trash2 />
         </Button>

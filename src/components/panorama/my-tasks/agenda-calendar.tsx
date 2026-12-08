@@ -8,6 +8,7 @@ import { agendaByDate, monthGrid, shiftMonth } from "@/lib/panorama/agenda";
 import { pluralize } from "@/lib/panorama/format";
 import { cn } from "@/lib/utils";
 import { AgendaRow, KIND_META, type AgendaHandlers } from "./agenda-row";
+import { MonthPicker } from "./month-picker";
 
 const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const MAX_CHIPS = 3;
@@ -60,12 +61,22 @@ export function AgendaCalendar({
     <div className="flex flex-col lg:flex-row">
       <div className="min-w-0 flex-1 border-b lg:border-r lg:border-b-0">
         <div className="flex items-center gap-2 px-4 py-3 sm:px-5">
-          <h3 className="flex-1 text-base font-semibold tracking-tight" aria-live="polite">
-            {monthTitle(month)}
+          <h3 className="flex min-w-0 flex-1" aria-live="polite">
+            <MonthPicker
+              month={month}
+              today={today}
+              label={monthTitle(month)}
+              onChange={onMonthChange}
+              onToday={() => {
+                onMonthChange(today.slice(0, 7));
+                onSelect(today);
+              }}
+            />
           </h3>
           <Button
             variant="outline"
             size="sm"
+            className="pointer-coarse:h-11"
             onClick={() => {
               onMonthChange(today.slice(0, 7));
               onSelect(today);
@@ -73,10 +84,22 @@ export function AgendaCalendar({
           >
             Hoje
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Mês anterior" onClick={() => onMonthChange(shiftMonth(month, -1))}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Mês anterior"
+            className="pointer-coarse:size-11"
+            onClick={() => onMonthChange(shiftMonth(month, -1))}
+          >
             <ChevronLeft />
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Próximo mês" onClick={() => onMonthChange(shiftMonth(month, 1))}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Próximo mês"
+            className="pointer-coarse:size-11"
+            onClick={() => onMonthChange(shiftMonth(month, 1))}
+          >
             <ChevronRight />
           </Button>
         </div>
@@ -178,11 +201,11 @@ export function AgendaCalendar({
 
       <section aria-label={dayTitle(selected)} className="flex flex-col lg:w-96 lg:shrink-0">
         <div className="flex items-center gap-2 border-b px-4 py-3 sm:px-5">
-          <h3 className="flex-1 text-base font-semibold tracking-tight">
+          <h3 className="min-w-0 flex-1 text-base font-semibold tracking-tight text-balance">
             {selected === today ? "Hoje · " : ""}
             {dayTitle(selected)}
           </h3>
-          <Button size="sm" variant="outline" onClick={() => onAdd(selected)}>
+          <Button size="sm" variant="outline" className="pointer-coarse:h-11" onClick={() => onAdd(selected)}>
             <Plus data-icon="inline-start" />
             Tarefa neste dia
           </Button>

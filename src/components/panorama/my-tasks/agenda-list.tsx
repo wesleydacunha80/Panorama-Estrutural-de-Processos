@@ -28,7 +28,7 @@ const EMPTY: Record<AgendaStatus, { icon: LucideIcon; title: string; text: strin
   concluidas: {
     icon: PartyPopper,
     title: "Nenhuma conclusão ainda",
-    text: "O que você marcar como feito aparece aqui (tarefas concluídas ficam visíveis por 30 dias).",
+    text: "O que você marcar como feito aparece aqui. Use o filtro de período para ver concluídas de outras datas.",
   },
 };
 

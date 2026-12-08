@@ -7,7 +7,8 @@ import { z } from "zod";
  * impersona esse usuário, que age como ele em todo o app).
  *
  * Contrato da API (validação compartilhada cliente/servidor):
- * - GET    /api/tarefas        → { tasks: PersonalTask[] } (em aberto + concluídas nos últimos DONE_VISIBLE_DAYS dias)
+ * - GET    /api/tarefas?from=&to= → { tasks: PersonalTask[] } (em aberto + concluídas com prazo no
+ *                                  período; sem período, as MAX_DONE_VISIBLE concluídas mais recentes)
  * - POST   /api/tarefas        → body PersonalTaskCreate → 201 { task }
  * - PATCH  /api/tarefas/:id    → body PersonalTaskUpdate → { task } (404 se não for do usuário)
  * - DELETE /api/tarefas/:id    → 204 (404 se não for do usuário)
@@ -17,9 +18,7 @@ export const MAX_TASK_TITLE_LENGTH = 500;
 export const MAX_TASK_NOTES_LENGTH = 2000;
 /** Tarefas em aberto por usuário (trava contra abuso). */
 export const MAX_OPEN_TASKS = 1000;
-/** Concluídas continuam visíveis por este número de dias (a lista não cresce sem fim). */
-export const DONE_VISIBLE_DAYS = 30;
-/** Teto de concluídas devolvidas pelo GET (as mais recentes). */
+/** Teto de concluídas devolvidas pelo GET (as concluídas mais recentes do período). */
 export const MAX_DONE_VISIBLE = 200;
 
 export type PersonalTask = {
@@ -62,6 +61,13 @@ export const personalTaskUpdateSchema = z
   .partial()
   .refine((value) => Object.keys(value).length > 0, { message: "Nada a alterar." });
 export type PersonalTaskUpdate = z.infer<typeof personalTaskUpdateSchema>;
+
+/** Período do prazo (filtro do topo) para as concluídas do GET; vazio = sem limite. */
+export const personalTaskRangeSchema = z.object({
+  from: z.union([z.literal(""), dueDate]).default(""),
+  to: z.union([z.literal(""), dueDate]).default(""),
+});
+export type PersonalTaskRange = z.infer<typeof personalTaskRangeSchema>;
 
 export type PersonalTaskGroups = {
   atrasadas: PersonalTask[];

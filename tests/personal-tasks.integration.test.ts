@@ -81,8 +81,8 @@ function as(user: string | null) {
   sessionUser = user;
 }
 
-async function getTasks() {
-  const response = await list.GET();
+async function getTasks(query = "") {
+  const response = await list.GET(new Request(`http://localhost/api/tarefas${query}`));
   return { response, tasks: response.ok ? ((await response.json()) as { tasks: PersonalTask[] }).tasks : [] };
 }
 
@@ -181,7 +181,7 @@ describe.skipIf(!hasPostgres)("tarefas pessoais (Postgres real)", () => {
   test("sem sessão: 401 em todas as rotas", async () => {
     as(null);
     const id = crypto.randomUUID();
-    expect((await list.GET()).status).toBe(401);
+    expect((await list.GET(new Request("http://localhost/api/tarefas"))).status).toBe(401);
     expect((await create({ title: "x", dueDate: "2026-12-10" })).response.status).toBe(401);
     expect((await patch(id, { done: true })).response.status).toBe(401);
     expect((await remove(id)).status).toBe(401);
@@ -325,21 +325,27 @@ describe.skipIf(!hasPostgres)("tarefas pessoais (Postgres real)", () => {
     expect((await storedTask(task!.id)).doneAt).toBeNull();
   });
 
-  test("lista: abertas primeiro por prazo; concluídas antigas somem", async () => {
+  test("lista: abertas primeiro por prazo; concluídas pelo período do prazo", async () => {
     const now = Date.now();
     const late = await insertTask("u-c", { title: "aberta tarde", dueDate: "2026-12-20" });
     const early = await insertTask("u-c", { title: "aberta cedo", dueDate: "2026-12-01" });
     const recent = await insertTask("u-c", { title: "concluída há 29 dias", dueDate: "2026-11-01", doneAt: new Date(now - 29 * DAY_MS) });
-    const old = await insertTask("u-c", { title: "concluída há 31 dias", dueDate: "2026-10-01", doneAt: new Date(now - 31 * DAY_MS) });
+    const old = await insertTask("u-c", { title: "concluída há 90 dias", dueDate: "2026-10-01", doneAt: new Date(now - 90 * DAY_MS) });
 
     as("u-c");
     const { response, tasks } = await getTasks();
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(tasks.map((t) => t.id)).toEqual([early, late, recent]);
+    // Sem período: todas as concluídas (mais recentes primeiro), por mais antigas que sejam.
+    expect(tasks.map((t) => t.id)).toEqual([early, late, recent, old]);
     // Linhas gravadas sem a coluna (como as anteriores à migration) recebem o default "".
     expect(tasks.every((t) => t.notes === "")).toBe(true);
-    expect(tasks.some((t) => t.id === old)).toBe(false);
-    expect(await storedTask(old)).toBeDefined(); // só some da lista
+
+    // Com período: concluídas só com prazo dentro dele; as em aberto vêm sempre.
+    const october = await getTasks("?from=2026-10-01&to=2026-10-31");
+    expect(october.tasks.map((t) => t.id)).toEqual([early, late, old]);
+
+    const invalid = await getTasks("?from=ontem");
+    expect(invalid.response.status).toBe(400);
   });
 
   test(`limite de ${MAX_OPEN_TASKS} abertas: criar e reabrir recebem 409`, async () => {

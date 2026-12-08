@@ -48,6 +48,7 @@ import { SelectFilter } from "@/components/panorama/select-filter";
 import { ShiftsDialog } from "@/components/panorama/shifts-dialog";
 import { exportHeadcountXlsx } from "@/lib/panorama/export-xlsx";
 import { pluralize } from "@/lib/panorama/format";
+import { IconByName } from "@/lib/panorama/icons";
 import {
   HEADCOUNT_SITUATIONS,
   headcountRows,
@@ -1434,7 +1435,12 @@ export default function PessoasPage() {
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <h3 className="flex min-w-0 items-center gap-1.5 text-sm leading-snug font-semibold break-words">
-                                    {name}
+                                    <IconByName
+                                      name={processById.get(row.processId)?.icon}
+                                      aria-hidden="true"
+                                      className="mt-0.5 size-4 shrink-0 self-start text-muted-foreground"
+                                    />
+                                    <span className="min-w-0">{name}</span>
                                     {!editable && canEditAny ? <ViewOnlyMark /> : null}
                                   </h3>
                                   <div className="shrink-0 text-right">
@@ -1628,6 +1634,11 @@ export default function PessoasPage() {
                                 >
                                   <TableHead scope="row" className="px-4 whitespace-normal">
                                     <span className="flex items-center gap-1.5">
+                                      <IconByName
+                                        name={processById.get(row.processId)?.icon}
+                                        aria-hidden="true"
+                                        className="mt-0.5 size-4 shrink-0 self-start text-muted-foreground"
+                                      />
                                       <span className="min-w-0 break-words">{name}</span>
                                       {!editable && canEditAny ? <ViewOnlyMark /> : null}
                                     </span>

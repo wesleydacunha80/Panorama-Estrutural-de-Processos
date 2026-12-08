@@ -298,7 +298,7 @@ model ChangeLog {
 }
 
 /// Tarefa pessoal da tela "Minhas tarefas": visível e editável só pelo dono.
-/// Concluídas ficam visíveis por DONE_VISIBLE_DAYS (src/lib/panorama/personal-tasks.ts).
+/// Concluídas ficam guardadas; a tela filtra pelo período do prazo (GET /api/tarefas?from=&to=).
 model PersonalTask {
   /// uuid gerado no servidor.
   id        String    @id

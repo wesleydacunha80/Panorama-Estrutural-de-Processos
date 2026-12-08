@@ -120,32 +120,6 @@ export function matchesStatus(item: Pick<AgendaItem, "done" | "overdue">, status
   return !item.done;
 }
 
-/** Concluídas aparecem, por padrão, só as da última semana. */
-export const DONE_WINDOW_DAYS = 7;
-
-/**
- * Dia de referência de um item concluído: a data de conclusão das tarefas
- * pessoais; ações e etapas não guardam quando foram concluídas, então vale o prazo.
- */
-export function concludedOn(item: AgendaItem): string {
-  if (item.task?.doneAt) {
-    const date = new Date(item.task.doneAt);
-    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-    return local.toISOString().slice(0, 10);
-  }
-  return item.dueDate.slice(0, 10);
-}
-
-/** Concluída dentro dos últimos `days` dias (inclui hoje e datas futuras). */
-export function withinDoneWindow(item: AgendaItem, today: string, days = DONE_WINDOW_DAYS) {
-  const day = concludedOn(item);
-  if (!day) return false;
-  const [year, month, date] = today.split("-").map(Number);
-  const start = new Date(year, month - 1, date - days);
-  const from = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
-  return day >= from;
-}
-
 export type AgendaFilter = {
   /** Texto livre: título, ação da etapa ou processo (sem acento/caixa). */
   search: string;
