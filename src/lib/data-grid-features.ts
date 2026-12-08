@@ -79,6 +79,7 @@ import {
   parseTsv,
   serializeCellValue,
   stringifyUnknown,
+  moveItemTo,
   swapItems,
 } from "@/lib/data-grid-utils";
 
@@ -123,6 +124,11 @@ interface Column_DataGridColumnOrdering {
   getCanOrder: () => boolean;
   getCanMove: (step: number) => boolean;
   move: (step: number) => void;
+  /** Arrastar o cabeçalho: só colunas não fixadas, sem atravessar coluna que não se move. */
+  getCanDrag: () => boolean;
+  getCanMoveTo: (targetId: string) => boolean;
+  /** Leva a coluna até o lugar de `targetId` (mesma ordem de `move`). */
+  moveTo: (targetId: string) => void;
 }
 
 interface Table_DataGridCellEditing {
@@ -626,9 +632,47 @@ const dataGridColumnOrderingFeature: TableFeature = {
       column_move: {
         fn: moveColumn,
       },
+      column_getCanDrag: {
+        fn: (column: DataGridColumnInstance) =>
+          column.getCanOrder() && !column.getIsPinned(),
+      },
+      column_getCanMoveTo: {
+        fn: (column: DataGridColumnInstance, targetId: string) =>
+          getDragRange(column, targetId) !== null,
+      },
+      column_moveTo: {
+        fn: moveColumnTo,
+      },
     });
   },
 };
+
+/** Colunas centrais entre a arrastada e o alvo (inclusive); `null` se o movimento não vale. */
+function getDragRange(column: DataGridColumnInstance, targetId: string) {
+  if (!column.getCanDrag() || targetId === column.id) return null;
+  const center = column.table.getPinnedVisibleLeafColumns("center");
+  const from = center.findIndex(({ id }) => id === column.id);
+  const to = center.findIndex(({ id }) => id === targetId);
+  if (from < 0 || to < 0) return null;
+  const range = center.slice(Math.min(from, to), Math.max(from, to) + 1);
+  return range.every((item) => item.getCanOrder()) ? range : null;
+}
+
+function moveColumnTo(column: DataGridColumnInstance, targetId: string) {
+  if (!getDragRange(column, targetId)) return;
+  const { table } = column;
+  const leafColumnIds = table.getAllLeafColumns().map(({ id }) => id);
+  table.setColumnOrder((prev) =>
+    moveItemTo(
+      [
+        ...prev.filter((id) => leafColumnIds.includes(id)),
+        ...leafColumnIds.filter((id) => !prev.includes(id)),
+      ],
+      column.id,
+      targetId,
+    ),
+  );
+}
 
 function getMoveTarget(column: DataGridColumnInstance, step: number) {
   if (!column.getCanOrder()) return null;

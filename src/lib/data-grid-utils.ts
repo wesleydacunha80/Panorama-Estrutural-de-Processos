@@ -499,6 +499,19 @@ export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
   }
 }
 
+/**
+ * Tira `item` da lista e o põe no lugar de `target`: antes dele quando vem da
+ * direita, depois dele quando vem da esquerda (como arrastar até o alvo).
+ */
+export function moveItemTo<T>(items: T[], item: T, target: T) {
+  const from = items.indexOf(item);
+  const to = items.indexOf(target);
+  if (from < 0 || to < 0 || from === to) return items;
+  const next = items.filter((value) => value !== item);
+  next.splice(next.indexOf(target) + (from < to ? 1 : 0), 0, item);
+  return next;
+}
+
 export function swapItems<T>(items: T[], first: T, second: T) {
   return items.map((item) => {
     if (item === first) return second;

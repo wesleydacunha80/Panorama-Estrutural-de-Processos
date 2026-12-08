@@ -16,6 +16,8 @@ import * as React from "react";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 
+import { useColumnDrag } from "@/components/data-grid/data-grid-column-drag";
+
 import { getBadgeListWidth } from "@/hooks/use-badge-overflow";
 import {
   getColumnFitSize,
@@ -39,7 +41,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ChevronDownIcon, ChevronUpIcon, XIcon, PinOffIcon, PinIcon, ArrowLeftIcon, ArrowRightIcon, EyeOffIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, XIcon, PinOffIcon, PinIcon, ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, MoveHorizontalIcon } from "lucide-react";
 
 interface DataGridColumnHeaderProps<
   TData extends RowData,
@@ -86,6 +88,14 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const columnVariant = getColumnVariantLabel(meta);
   const ColumnIcon = meta?.icon ?? columnVariant?.icon;
 
+  // "Mover ao arrastar": a coluna segue o ponteiro a partir deste cabeçalho.
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const { dragging, start: startDrag } = useColumnDrag({ column, label });
+  const onMenuDragStart = React.useCallback(
+    () => startDrag(triggerRef.current),
+    [startDrag],
+  );
+
   const onTriggerPointerDown = React.useCallback(
     (event: BaseUIEvent<React.PointerEvent<HTMLButtonElement>>) => {
       onPointerDown?.(event);
@@ -112,9 +122,12 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
+          ref={triggerRef}
           tabIndex={-1}
           className={cn(
             "flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-open:bg-accent/40 [&_svg]:size-4",
+            // Arrastando: a coluna fica esmaecida no lugar de origem.
+            dragging && "bg-primary/10 opacity-50",
             isAnyColumnResizing && "pointer-events-none",
             className,
           )}
@@ -145,7 +158,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           <ChevronDownIcon className="shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" sideOffset={1} className="w-60">
-          <DataGridColumnMenuItems column={column} />
+          <DataGridColumnMenuItems column={column} onDragStart={onMenuDragStart} />
         </DropdownMenuContent>
       </DropdownMenu>
       {header.column.getCanResize() && (
@@ -163,10 +176,13 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
 
 interface DataGridColumnMenuItemsProps<TData extends RowData, TValue> {
   column: Column<DataGridFeatures, TData, TValue>;
+  /** "Mover ao arrastar": a coluna passa a seguir o ponteiro até o clique/soltar. */
+  onDragStart: () => void;
 }
 
 function DataGridColumnMenuItems<TData extends RowData, TValue>({
   column,
+  onDragStart,
 }: DataGridColumnMenuItemsProps<TData, TValue>) {
   const { table } = column;
   const canSort = column.getCanSort();
@@ -280,6 +296,14 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
               <ArrowRightIcon
               />
               Mover para a direita
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="[&_svg]:text-muted-foreground"
+              disabled={!column.getCanDrag()}
+              onClick={onDragStart}
+            >
+              <MoveHorizontalIcon />
+              Mover ao arrastar
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </>
