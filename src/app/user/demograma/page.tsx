@@ -2,8 +2,10 @@
 
 import {
   Fragment,
+  useDeferredValue,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -42,6 +44,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { SelectFilter } from "@/components/panorama/select-filter";
@@ -597,6 +600,9 @@ function PeopleInput({
   );
 }
 
+/** Mesmo limite do `lg:` do Tailwind (64rem; media query usa os 16px do navegador). */
+const DESKTOP_QUERY = "(width >= 64rem)";
+
 /** Cabeçalho da tabela preso abaixo da barra do app (h-14), contra a rolagem da página. */
 const HEAD = "sticky top-14 z-20 bg-navy";
 
@@ -665,25 +671,43 @@ export default function PessoasPage() {
   const canManageShifts = permissions.headcount.manageShifts;
   // Ignora escalas excluídas enquanto estavam selecionadas.
   const shiftFilter = filters.shifts.filter((id) => shifts.some((shift) => shift.id === id));
-  const processById = new Map(processes.map((process) => [process.id, process]));
+  const processById = useMemo(
+    () => new Map(processes.map((process) => [process.id, process])),
+    [processes],
+  );
   const nameOf = (id: string) => processById.get(id)?.name ?? "—";
   const areaOf = (processId: string) => processById.get(processId)?.areaId;
 
-  const rows = headcountRows(
-    processes.map((process) => process.id),
-    data,
+  const rows = useMemo(
+    () =>
+      headcountRows(
+        processes.map((process) => process.id),
+        data,
+      ),
+    [processes, data],
   );
-  const totals = headcountTotals(rows);
-  const toHire = rows.filter((row) => row.situation === "contratar");
-  const toReduce = rows.filter((row) => row.situation === "excedente");
+  const { totals, toHire, toReduce, currentWithTarget } = useMemo(
+    () => ({
+      totals: headcountTotals(rows),
+      toHire: rows.filter((row) => row.situation === "contratar"),
+      toReduce: rows.filter((row) => row.situation === "excedente"),
+      currentWithTarget: rows
+        .filter((row) => row.target !== null)
+        .reduce((sum, row) => sum + row.current, 0),
+    }),
+    [rows],
+  );
   const withoutTarget = totals.bySituation["sem-objetivo"];
   const withTarget = rows.length - withoutTarget;
-  const currentWithTarget = rows
-    .filter((row) => row.target !== null)
-    .reduce((sum, row) => sum + row.current, 0);
 
+  // Cartões (abaixo de lg) ou tabela: só um dos dois fica montado. Na hidratação
+  // vale o desktop; a grade só aparece depois de `ready`, já com a largura real.
+  const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
+
+  // A busca filtra com valor adiado: o campo responde na hora e a lista acompanha.
+  const deferredSearch = useDeferredValue(filters.search);
   // Sem acentos e sem diferença de maiúsculas ("Expedicao" acha "Expedição").
-  const term = normalizeName(filters.search);
+  const term = normalizeName(deferredSearch);
   const hasFilters = Boolean(
     term ||
       filters.areas.length ||
@@ -1358,6 +1382,8 @@ export default function PessoasPage() {
               </div>
             ) : (
               <>
+                {/* Só o layout da largura atual fica montado (cartões abaixo de lg, tabela a partir dele). */}
+                {!isDesktop ? (
                 <div data-headcount-cards="" className="lg:hidden">
                   {groups.map(({ area, rows: areaRows }) => {
                     const areaTotals = headcountTotals(areaRows);
@@ -1543,7 +1569,9 @@ export default function PessoasPage() {
                     </div>
                   </footer>
                 </div>
+                ) : null}
 
+                {isDesktop ? (
                 <div className="max-lg:hidden">
                   {canEditAny ? (
                     <p className="border-b px-4 py-2 text-xs text-muted-foreground">
@@ -1736,6 +1764,7 @@ export default function PessoasPage() {
                     </TableFooter>
                   </table>
                 </div>
+                ) : null}
               </>
             )}
           </div>

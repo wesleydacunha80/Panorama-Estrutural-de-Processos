@@ -56,7 +56,7 @@ export function PeriodFilter({
         {periodLabel(value, today)}
         <ChevronDown data-icon="inline-end" className="opacity-60" />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 gap-2 p-2">
+      <PopoverContent align="end" className="@container w-84 max-w-[calc(100vw-1rem)] gap-2 p-2">
         <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">Prazo dentro de</p>
         <div role="radiogroup" aria-label="Período" className="flex flex-col">
           {PRESETS.map((preset) => {
@@ -81,7 +81,8 @@ export function PeriodFilter({
         </div>
         <div className="flex flex-col gap-2 border-t px-2 pt-2">
           <p className="text-xs font-medium text-muted-foreground">Ou escolha as datas</p>
-          <div className="grid grid-cols-2 gap-2">
+          {/* Lado a lado só quando cada campo cabe "dd/mm/aaaa" + o botão do calendário. */}
+          <div className="grid grid-cols-1 gap-2 @[19.5rem]:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               De
               <DatePicker

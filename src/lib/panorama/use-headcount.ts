@@ -2,14 +2,15 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/toast";
-import { ApiError, apiFetch, apiSave } from "@/lib/api";
+import { apiSave } from "@/lib/api";
 import {
   applyHeadcountChange,
   type HeadcountChange,
   type HeadcountData,
   type WorkShiftInput,
 } from "./headcount";
-import { FALLBACK_REFETCH_MS, HEADCOUNT_QUERY_KEY } from "./store";
+import { headcountQueryOptions } from "./headcount-query";
+import { HEADCOUNT_QUERY_KEY } from "./store";
 
 const EMPTY: HeadcountData = { shifts: [], targets: [], counts: [] };
 
@@ -78,16 +79,7 @@ const shiftPath = (id: string) => `/api/demograma/escalas/${encodeURIComponent(i
 export function useHeadcount() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const query = useQuery({
-    queryKey: HEADCOUNT_QUERY_KEY,
-    queryFn: async () => {
-      const response = await apiFetch("/api/demograma", { cache: "no-store" });
-      if (!response.ok) throw new ApiError("Não foi possível carregar o quadro de pessoas.", response.status);
-      return (await response.json()) as HeadcountData;
-    },
-    staleTime: 0,
-    refetchInterval: FALLBACK_REFETCH_MS,
-  });
+  const query = useQuery(headcountQueryOptions);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: HEADCOUNT_QUERY_KEY });
 

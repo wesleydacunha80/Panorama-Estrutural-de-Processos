@@ -21,6 +21,8 @@ import { closeOpenModals } from "@/lib/bottom-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type HeaderUser } from "@/components/user-menu";
 import { panoramaPermissions } from "@/lib/permissions";
+import { prefetchHeadcount } from "@/lib/panorama/headcount-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 const APP_LINKS = [
   {
@@ -115,6 +117,13 @@ export function AppHeader({
   current?: "home" | "admin" | "status" | "dimensions" | "history";
 }) {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
+  // Pessoas: começa a buscar o quadro ao apontar/focar o link, antes do clique.
+  // A rota GET só exige sessão (o servidor recorta o que a pessoa vê).
+  const prefetchFor = (key: string) =>
+    key === "demograma" && user && variant === "app"
+      ? () => void prefetchHeadcount(queryClient)
+      : undefined;
   // Cadastro de áreas só aparece para perfis que podem gerenciar áreas.
   const canManageAreas = panoramaPermissions(user?.role).area.create;
   const links =
@@ -146,6 +155,8 @@ export function AppHeader({
         <Link
           key={href}
           href={href}
+          onPointerEnter={prefetchFor(key)}
+          onFocus={prefetchFor(key)}
           aria-current={active ? "page" : undefined}
           className={cn(
             "inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap no-underline outline-none transition-[color,background-color,box-shadow,transform] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-white/40 motion-safe:active:scale-[0.97]",
@@ -179,6 +190,9 @@ export function AppHeader({
           key={href}
           href={href}
           aria-label={label}
+          // No toque não há hover: o pointerdown ainda adianta a busca antes do clique.
+          onPointerDown={prefetchFor(key)}
+          onFocus={prefetchFor(key)}
           // Com um modal aberto, fecha-o antes; se ele pedir confirmação, fica.
           onNavigate={(event) => {
             if (!closeOpenModals()) event.preventDefault();
