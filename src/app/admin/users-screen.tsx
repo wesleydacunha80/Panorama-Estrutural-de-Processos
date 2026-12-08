@@ -648,6 +648,7 @@ export function UsersScreen({
     .map((process) => ({
       value: process.id,
       label: process.name,
+      icon: process.icon,
       color: structure?.areas.find((area) => area.id === process.areaId)?.color,
     }));
 

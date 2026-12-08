@@ -2,7 +2,7 @@ import { getPanoramaAccess, scopeStructure } from "@/lib/panorama/server/access"
 import { getPanoramaStructure } from "@/lib/panorama/server/data";
 
 /**
- * Só áreas e processos (id, nome, cor, área), recortados pelo escopo do usuário
+ * Só áreas e processos (id, nome, cor, área, ícone), recortados pelo escopo do usuário
  * com a mesma regra do GET de `/api/panorama`. Para telas que não precisam de
  * status nem do Plano de Ação (ex.: usuários): bem menor e sem o processamento
  * do documento inteiro.

@@ -145,7 +145,7 @@ describe("prazo de entrega", () => {
 describe("estrutura (/api/panorama/structure)", () => {
   const structure = {
     areas: doc.areas,
-    processes: doc.processes.map(({ id, areaId, name }) => ({ id, areaId, name })),
+    processes: doc.processes.map(({ id, areaId, name, icon }) => ({ id, areaId, name, icon })),
   };
   const ids = (value: { areas: { id: string }[]; processes: { id: string }[] }) => ({
     areas: value.areas.map((item) => item.id),

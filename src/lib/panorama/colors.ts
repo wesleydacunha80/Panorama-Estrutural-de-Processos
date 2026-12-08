@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 /** Cores sugeridas para novas áreas (sem qualquer dado inicial). */
 export const AREA_COLOR_PALETTE = [
   "#15803D",
@@ -86,6 +88,30 @@ export function contrastLabel(background: string) {
     colorName: color === "#ffffff" ? "branco" : "navy",
     ratio,
     label: `${ratio.toFixed(1).replace(".", ",")}:1 (${aa})`,
+  };
+}
+
+/**
+ * Cor quase preta (ex.: navy #0F172A): como cor de ícone ela some no tema
+ * escuro, então lá o ícone fica branco (no claro mantém a cor da área).
+ */
+export function isVeryDark(hex: string | undefined) {
+  return Boolean(hex && isValidHex(hex) && relativeLuminance(hex) < 0.03);
+}
+
+/**
+ * Props de cor para um ícone tingido com `color`: cores quase pretas viram
+ * brancas no tema escuro. Combine `className` com o restante das classes.
+ */
+export function iconTint(color: string | undefined): {
+  className?: string;
+  style?: CSSProperties;
+} {
+  if (!color) return {};
+  if (!isVeryDark(color)) return { style: { color } };
+  return {
+    className: "text-(--icon-tint) dark:text-white",
+    style: { "--icon-tint": color } as CSSProperties,
   };
 }
 

@@ -23,7 +23,7 @@ export type Area = {
  */
 export type PanoramaStructure = {
   areas: Area[];
-  processes: Pick<Process, "id" | "areaId" | "name">[];
+  processes: Pick<Process, "id" | "areaId" | "name" | "icon">[];
 };
 
 export type Process = {

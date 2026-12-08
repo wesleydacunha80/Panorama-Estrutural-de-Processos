@@ -5,6 +5,7 @@ import type { RowData } from "@tanstack/react-table";
 import type { AppToastOptions } from "@/lib/app-toast";
 
 import { cn } from "cn";
+import { iconTint, isVeryDark } from "@/lib/panorama/colors";
 import * as React from "react";
 import { appToast as toast } from "@/lib/app-toast";
 
@@ -611,8 +612,8 @@ export function SelectCell<TData extends RowData>(
                   {option.icon ? (
                     <option.icon
                       aria-hidden="true"
-                      className="size-3.5 shrink-0"
-                      style={option.color ? { color: option.color } : undefined}
+                      className={cn("size-3.5 shrink-0", iconTint(option.color).className)}
+                      style={iconTint(option.color).style}
                     />
                   ) : option.color ? (
                     <span
@@ -641,7 +642,11 @@ export function SelectCell<TData extends RowData>(
             // então o ícone precisa ser inline para ficar na linha do texto.
             <DisplayIcon
               aria-hidden="true"
-              className="me-1 inline-block align-[-0.125em]"
+              className={cn(
+                "me-1 inline-block align-[-0.125em]",
+                // Cor quase preta: ícone branco no tema escuro (o badge mantém a cor).
+                isVeryDark(displayColor) && "dark:text-white",
+              )}
             />
           ) : null}
           {displayLabel}

@@ -96,6 +96,7 @@ import {
   type Area,
   type Process,
 } from "@/lib/panorama/types";
+import { getIcon } from "@/lib/panorama/icons";
 
 /**
  * Formulário aberto. Em "Nova ação", `defaults` guarda a área/o processo do filtro
@@ -701,6 +702,7 @@ export default function PlanoDeAcaoPage() {
       .map((process) => ({
         value: process.id,
         label: process.name,
+        icon: process.icon,
         color: areaById.get(process.areaId)?.color,
         count: counts.get(process.id) ?? 0,
       }));
@@ -1109,6 +1111,9 @@ export default function PlanoDeAcaoPage() {
           options: processes.map((process) => ({
             label: process.name,
             value: process.id,
+            // Ícone do processo (componente em cache por nome: estável entre renders)
+            // e badge na cor da área.
+            icon: getIcon(process.icon),
             color: areaById.get(process.areaId)?.color,
           })),
           // Só lista os processos da área da ação (se houver área definida).

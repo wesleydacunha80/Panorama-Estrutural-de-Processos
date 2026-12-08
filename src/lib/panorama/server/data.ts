@@ -114,7 +114,7 @@ export async function getPanoramaDocument(): Promise<PanoramaData> {
   return readPanoramaDocument();
 }
 
-/** Só áreas e processos (id, nome, cor, área), direto do banco. */
+/** Só áreas e processos (id, nome, cor, área, ícone), direto do banco. */
 export async function readPanoramaStructure(): Promise<PanoramaStructure> {
   const [areas, processes] = await Promise.all([
     prisma.area.findMany({
@@ -123,7 +123,7 @@ export async function readPanoramaStructure(): Promise<PanoramaStructure> {
     }),
     prisma.process.findMany({
       orderBy: [{ area: { order: "asc" } }, { id: "asc" }],
-      select: { id: true, areaId: true, name: true },
+      select: { id: true, areaId: true, name: true, icon: true },
     }),
   ]);
   return { areas, processes };

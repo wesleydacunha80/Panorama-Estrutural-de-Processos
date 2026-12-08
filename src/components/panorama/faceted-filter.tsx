@@ -19,6 +19,8 @@ import {
   FacetedValue,
 } from "@/components/ui/faceted";
 import { ChevronDown } from "lucide-react";
+import { iconTint } from "@/lib/panorama/colors";
+import { IconByName } from "@/lib/panorama/icons";
 
 export interface FacetedFilterOption {
   value: string;
@@ -27,6 +29,8 @@ export interface FacetedFilterOption {
   count?: number;
   /** Cor CSS de uma bolinha antes do rótulo. */
   color?: string;
+  /** Nome do ícone (catálogo de `@/lib/panorama/icons`) antes do rótulo, no lugar da bolinha; tingido com `color`. */
+  icon?: string;
 }
 
 interface FacetedFilterProps {
@@ -124,7 +128,17 @@ export function FacetedFilter({
                 value={option.value}
                 keywords={[option.label]}
               >
-                {option.color ? (
+                {option.icon ? (
+                  <IconByName
+                    name={option.icon}
+                    aria-hidden="true"
+                    className={cn(
+                      "size-4 shrink-0 text-muted-foreground",
+                      iconTint(option.color).className,
+                    )}
+                    style={iconTint(option.color).style}
+                  />
+                ) : option.color ? (
                   <span
                     aria-hidden="true"
                     className="size-2 shrink-0 rounded-full"
