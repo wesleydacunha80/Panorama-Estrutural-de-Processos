@@ -81,11 +81,12 @@ jobs:
           }
           $signingKey = $env:TAURI_SIGNING_PRIVATE_KEY.TrimStart([char]0xFEFF)
           $delimiter = [guid]::NewGuid().ToString()
-          @(
-            "TAURI_SIGNING_PRIVATE_KEY<<$delimiter"
-            $signingKey
-            $delimiter
-          ) | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $envContent = "TAURI_SIGNING_PRIVATE_KEY<<$delimiter`n$signingKey`n$delimiter`n"
+          [System.IO.File]::AppendAllText(
+            $env:GITHUB_ENV,
+            $envContent,
+            [System.Text.UTF8Encoding]::new($false)
+          )
           @{
             bundle  = @{ createUpdaterArtifacts = $true }
             plugins = @{ updater = @{ endpoints = @(
