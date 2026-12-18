@@ -79,6 +79,14 @@ jobs:
             Write-Error "Cadastre o secret TAURI_SIGNING_PRIVATE_KEY (README, 'Atualização automática')."
             exit 1
           }
+          $signingKey = $env:TAURI_SIGNING_PRIVATE_KEY.TrimStart([char]0xFEFF)
+          $delimiter = [guid]::NewGuid().ToString()
+          $envContent = "TAURI_SIGNING_PRIVATE_KEY<<$delimiter`n$signingKey`n$delimiter`n"
+          [System.IO.File]::AppendAllText(
+            $env:GITHUB_ENV,
+            $envContent,
+            [System.Text.UTF8Encoding]::new($false)
+          )
           @{
             bundle  = @{ createUpdaterArtifacts = $true }
             plugins = @{ updater = @{ endpoints = @(
@@ -89,7 +97,6 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Igual ao padrão de next.config.ts e ao connect-src de src-tauri/tauri.conf.json.
           NEXT_PUBLIC_API_URL: https://jolivan-pr.wdcsystems.tech
