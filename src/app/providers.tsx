@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ThemeProvider } from "next-themes";
 import { AndroidBackButton } from "@/components/android-back-button";
+import { DesktopUpdater } from "@/components/desktop-updater";
 import { Toaster } from "@/components/ui/sonner";
 import { ImpersonationBubble } from "@/components/impersonation-bubble";
-import { IS_ANDROID_APP, shouldRetryRead } from "@/lib/api";
+import { IS_ANDROID_APP, IS_TAURI, shouldRetryRead } from "@/lib/api";
 
 let browserQueryClient: QueryClient | undefined;
 
@@ -39,6 +40,7 @@ export function Providers({ children }: { children: ReactNode }) {
     >
       <QueryClientProvider client={queryClient}>
         {IS_ANDROID_APP ? <AndroidBackButton /> : null}
+        {IS_TAURI && !IS_ANDROID_APP ? <DesktopUpdater /> : null}
         {children}
         <ImpersonationBubble />
         {/* Acima da barra de abas inferior (celular), como o aviso antigo. */}

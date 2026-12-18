@@ -1,5 +1,7 @@
 # Gerados por `tauri dev` / `tauri build`
 /target/
 /gen/schemas
+/tauri.release.conf.json
+*.key
 *.jks
 *.keystore

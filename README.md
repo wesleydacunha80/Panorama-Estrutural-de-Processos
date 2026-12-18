@@ -280,6 +280,26 @@ keytool -genkeypair -v -keystore panorama.jks -alias panorama \
 A cada versão nova, aumente `version` em `src-tauri/tauri.conf.json`: dela sai o
 `versionCode`, e o Android recusa instalar uma versão menor que a atual.
 
+## App desktop: atualização automática
+
+O app desktop (Windows) procura versão nova ao abrir e a cada 6 h; havendo uma,
+mostra um aviso com **Atualizar**, baixa, confere a assinatura e reinicia.
+
+- **Chave de assinatura** (minisign, não é certificado de código). A pública está em
+  `plugins.updater.pubkey` do `src-tauri/tauri.conf.json`; a privada foi gerada com
+  `bun x tauri signer generate -w ~/.tauri/jolivan-prs.key` e **não vai para o Git**.
+  Guarde-a em local seguro: perdeu, os apps instalados não aceitam mais atualização
+  (só reinstalando com uma chave nova).
+- **GitHub:** secrets `TAURI_SIGNING_PRIVATE_KEY` (conteúdo do arquivo `.key`) e
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (vazio se a chave não tem senha).
+- **Publicar uma versão:** aumente `version` em `src-tauri/tauri.conf.json`, faça
+  commit e crie a tag `desktop-v<versão>` (ex.: `desktop-v0.2.0`). O workflow
+  *Desktop (Tauri)* confere tag × versão, gera os instaladores assinados e publica o
+  release com o `latest.json`, que é o que os apps consultam
+  (`releases/latest/download/latest.json`). O endpoint e os artefatos do updater só
+  entram nesse build; `bun run desktop:build` local continua sem precisar da chave.
+- Instalações anteriores ao updater precisam ser atualizadas manualmente uma vez.
+
 ## Outros comandos
 
 ```bash

@@ -12,6 +12,14 @@ pub fn run() {
 
     // Fechar a janela principal = esconder (o app continua no tray;
     // "Sair" no menu do tray encerra de verdade).
+    // Desktop: atualização automática. O endpoint e a geração dos artefatos
+    // assinados entram no build de release (.github/workflows/desktop.yml);
+    // a chave pública fica em `plugins.updater.pubkey` do tauri.conf.json.
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
     #[cfg(desktop)]
     let builder = builder
         .setup(|app| {
